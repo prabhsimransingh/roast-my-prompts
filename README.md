@@ -88,7 +88,7 @@ Needs Python 3.9 or later.
 
 ## Write a better burn
 
-The best first contribution is a joke. Add one to `roast()` in `analyze_usage.py`. It needs:
+The best first contribution is a joke. Add one to [`roast.py`](skills/roast-my-prompts/scripts/roast.py), or just [send it to us](https://github.com/prabhsimransingh/roast-my-prompts/issues/new?template=joke.yml). It needs:
 
 1. A real number that triggers it
 2. One or two short sentences that tease a habit, not a person

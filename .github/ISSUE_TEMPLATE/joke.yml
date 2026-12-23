@@ -56,6 +56,6 @@ body:
     id: credit
     attributes:
       label: Credit me as
-      description: Optional. Leave blank to stay anonymous.
+      description: Optional. The name to thank in the changelog. Your GitHub username is always visible on this issue.
     validations:
       required: false
