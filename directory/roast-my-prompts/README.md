@@ -19,6 +19,8 @@ It teases habits, like asking for "better" without saying how. It doesn't joke a
 
 This plugin is only written instructions. It has no scripts, makes no connections of its own and stores nothing. It looks at past chats only if Claude has a tool for that and you agree. Leave out anything private when you paste prompts.
 
+[Privacy policy](https://github.com/prabhsimransingh/roast-my-prompts/blob/main/directory/roast-my-prompts/PRIVACY.md)
+
 ## More
 
 There's a separate version for Claude Code that can also look at usage habits in your local session history. Find it, report a problem or send us a better joke at [the project page](https://github.com/prabhsimransingh/roast-my-prompts).
