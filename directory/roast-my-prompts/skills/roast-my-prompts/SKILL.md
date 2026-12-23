@@ -32,7 +32,7 @@ Look for up to three, choosing the ones that would help most to fix:
 | Everything at once | Six jobs in one message, with no order |
 | On repeat | The same request again and again |
 
-Short replies in the middle of a chat, such as "yes" or "shorter", are often perfect. Do not count them as a problem. If the prompts are good, say so: "We tried to roast you, but your habits are annoyingly good."
+Short replies in the middle of a chat, such as "yes" or "shorter", are often perfect. Do not count them as a problem. If one prompt is a great example, praise it. If they are all good, say so: "We tried to roast you, but your habits are annoyingly good."
 
 ## 3. Write the roast
 
@@ -42,7 +42,7 @@ Short replies in the middle of a chat, such as "yes" or "shorter", are often per
 - Quote only harmless prompts. Leave out names and personal details.
 - If they seem upset or stressed, or ask for serious feedback, skip the jokes and just help.
 
-Examples of the tone:
+These show the tone. Write fresh jokes about their own prompts and do not reuse these, or everyone gets the same roast:
 
 - "'Make it better.' Better how? Shinier? Taller?"
 - "Four requests, zero finish lines. Claude is a language model, not a mind reader."
@@ -53,7 +53,7 @@ Examples of the tone:
 **Your prompting style: [a playful name]**, such as The Mind Reader's Boss, The Quick Draw, The Playwriter or The Second Drafter
 
 **The roast**
-Up to three jokes, each followed by **The fix:** one thing to do differently.
+One joke for each habit, up to three, each followed by **The fix:** one thing to do differently.
 
 **One makeover**
 Their prompt, then a stronger version they can copy, then a few words on why it works. Never invent facts for them. Use [brackets] where they need to fill something in.
