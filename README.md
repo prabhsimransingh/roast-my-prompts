@@ -26,6 +26,8 @@ Start a new session and say:
 
 > Roast my prompts
 
+**Pick your heat.** Say *"roast my prompts, go easy"* for one gentle joke, or *"extra crispy"* for up to five and a parting shot.
+
 **Nervous?** Watch it roast an invented user first. This reads none of your logs:
 
 ```bash
@@ -75,6 +77,7 @@ cd skills/roast-my-prompts/scripts
 python3 analyze_usage.py                              # last 30 days, as text
 python3 analyze_usage.py --html report.html           # visual report
 python3 analyze_usage.py --card card.svg              # shareable card
+python3 analyze_usage.py --heat crispy                # mild, medium or crispy
 python3 analyze_usage.py --save                       # keep a snapshot
 python3 analyze_usage.py --compare last               # see what changed
 ```
@@ -83,7 +86,7 @@ Needs Python 3.9 or later.
 
 ## The fine print
 
-- It covers Claude Code on this computer, not claude.ai or the mobile app.
+- It covers Claude Code on this computer, not claude.ai or the mobile app. A smaller [chat edition](directory/roast-my-prompts) roasts the prompts you paste in, without reading any logs.
 - Dollar figures use public API prices as a yardstick. On a subscription they are not your bill.
 - Possible savings are upper limits and overlap, so don't add them up.
 - Scores follow simple rules you can read in [`analyze_usage.py`](skills/roast-my-prompts/scripts/analyze_usage.py). They don't compare you with other people.

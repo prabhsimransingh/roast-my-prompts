@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2026-12-23)
+
+- Choose the heat: mild, medium or extra crispy
+- Extra crispy ends with a parting shot matched to your playing style
+- Mac tests run on their own, so a shortage of GitHub machines no longer looks like a failure
+
 ## 0.3.0 (2026-12-23)
 
 - Faster reading of large histories

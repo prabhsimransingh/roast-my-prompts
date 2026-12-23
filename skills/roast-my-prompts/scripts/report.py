@@ -133,7 +133,7 @@ def build(r, advice=None, rm=None):
          f'<div class="gauges">{gauge(lv["breadth"]["score"], 10, "Features used", "#7ea6ff")}{gauge(lv["efficiency"]["score"], 10, "Efficiency", "#ff9a52")}</div></header>']
 
     H.append('<section><h2>The roast</h2><p class="lead">All in good fun, all from your real numbers.</p><div class="grid three">' + "".join(
-        f'<div class="card roast"><p>{e(x["line"])}</p><small><b>The fix:</b> {e(x["fix"])}</small></div>' for x in r["roast"]) + "</div></section>")
+        f'<div class="card roast"><p>{e(x["line"])}</p><small><b>The fix:</b> {e(x["fix"])}</small></div>' for x in r["roast"]) + (f'<div class="card roast"><p>{e(r["parting_shot"])}</p><small><b>No fix for this one.</b></small></div>' if r.get("parting_shot") else "") + "</div></section>")
 
     if rm and rm.get("rows"):
         H.append(f'<section><h2>The rematch</h2><p class="lead">{e(rm["summary"])}</p><div class="card" style="margin-top:14px"><ul class="rows rematch">'

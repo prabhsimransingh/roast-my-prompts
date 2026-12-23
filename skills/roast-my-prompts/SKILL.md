@@ -23,7 +23,8 @@ The jokes get people to look; the fixes are why they stay. Every joke needs a tr
 
 - Tease habits, like endless chats, vague asks and repeated questions. Write like a friend at a birthday dinner, not a critic.
 - Never joke about spelling, grammar, English ability, intelligence, job, money, health, family or anything private in the prompts.
-- Keep it to one or two short sentences each. The script supplies up to three; add one per prompt rewrite if a good one comes to mind.
+- Keep it to one or two short sentences each. The script supplies them; add one per prompt rewrite if a good one comes to mind.
+- Match the heat they ask for. "Go easy" or "mild" means `--heat mild` (one joke). "Extra crispy", "destroy me" or "don't hold back" means `--heat crispy` (up to five and a parting shot). Otherwise leave it at medium. Crispy means more jokes and sharper timing, never new targets: the limits above still hold.
 - Read the room. If they are frustrated, worried about cost, or ask for a plain report, skip the jokes in your reply and go straight to the help.
 
 ## Workflow
@@ -34,7 +35,7 @@ The jokes get people to look; the fixes are why they stay. Every joke needs a tr
 python3 <skill folder>/scripts/analyze_usage.py --days 30 --samples 20 --compare last
 ```
 
-Options: `--session ID` (one chat's own cost and outcomes; `latest` means the most recently active chat, which may be a scheduled run), `--days N`, `--project NAME`, `--json FILE`, `--save` (keeps a numbers-only snapshot in `~/.claude/roast-my-prompts/`), `--compare last`, `--redact`. If it reports no logs, ask where they use Claude: chats on claude.ai and in the mobile app are not stored on the computer, so say the report covers Claude Code only.
+Options: `--session ID` (one chat's own cost and outcomes; `latest` means the most recently active chat, which may be a scheduled run), `--days N`, `--project NAME`, `--json FILE`, `--heat mild|medium|crispy`, `--save` (keeps a numbers-only snapshot in `~/.claude/roast-my-prompts/`), `--compare last`, `--redact`. If it reports no logs, ask where they use Claude: chats on claude.ai and in the mobile app are not stored on the computer, so say the report covers Claude Code only.
 
 Match the period to the question. For "this week", run `--days 7` as well as 30 and say what changed. For "today" or "the last 24 hours", use the "Last 24 hours" section, which every run includes. Compare snapshots only over the same number of days.
 

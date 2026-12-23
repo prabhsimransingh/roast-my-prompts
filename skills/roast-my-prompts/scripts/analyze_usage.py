@@ -20,7 +20,7 @@ import statistics
 import sys
 import tempfile
 
-from roast import roast, style
+from roast import parting_shot, roast, style
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PRICES = os.path.join(HERE, "..", "assets", "prices.json")
@@ -585,7 +585,7 @@ def render(r):
          f"{t['model_calls']:,} model calls, {t['tool_calls']:,} tool calls, {t['interrupts']} interruptions.",
          f"API-equivalent value: ${t['api_equivalent_usd']:,.2f} (${t['usd_per_prompt']} per prompt). "
          "On a subscription this is a yardstick for comparing work, not your bill.", ""]
-    L += ["## The roast"] + [f"- {x['line']} Fix: {x['fix']}" for x in r["roast"]] + [""]
+    L += ["## The roast"] + [f"- {x['line']} Fix: {x['fix']}" for x in r["roast"]] + ([f"- Parting shot: {r['parting_shot']}"] if r.get("parting_shot") else []) + [""]
     lv = r["level"]
     L += [f"## Level: {lv['name']}", f"Features {lv['breadth']['score']}/10, efficiency {lv['efficiency']['score']}/10 (a rule of thumb). "
           + "; ".join(f"{i['name']} {i['points']}/2 ({i['detail']})" for i in lv["breadth"]["items"] + lv["efficiency"]["items"]), ""]
@@ -751,6 +751,7 @@ def main():
     ap.add_argument("--redact", action="store_true", help="hide chat titles and project names, for sharing")
     ap.add_argument("--prices", default=PRICES)
     ap.add_argument("--card", metavar="FILE", help="write a shareable results card (SVG) with no private details")
+    ap.add_argument("--heat", choices=["mild", "medium", "crispy"], default="medium", help="how hard to roast: one joke, up to three, or up to five and a parting shot")
     ap.add_argument("--demo", action="store_true", help="use invented data, to see what a report looks like")
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
@@ -778,6 +779,9 @@ def main():
     if r is None:
         sys.exit(f"No Claude activity found in the last {a.days} days" + (" for that chat." if only else "."))
     samples = r.pop("_samples")
+    r["roast"] = roast(r, a.heat)
+    if a.heat == "crispy" and r["roast"][0]["key"] != "none":
+        r["parting_shot"] = parting_shot(r)
     if only is None:
         r["achieved"] = last_day(state, until, prices)
     snapshots = os.path.join(base, "roast-my-prompts")

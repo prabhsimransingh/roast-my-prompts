@@ -1,0 +1,23 @@
+name: mac tests
+# Separate from the main tests because GitHub's Mac machines are sometimes unavailable for hours.
+on:
+  push:
+    tags: ["v*"]
+  schedule:
+    - cron: "17 15 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.13"]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover tests

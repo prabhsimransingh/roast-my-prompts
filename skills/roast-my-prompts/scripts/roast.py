@@ -213,8 +213,30 @@ STYLE_JOKE = {"The Marathoner": "novel", "The Comeback Kid": "comeback", "The Ni
 FALLBACK = dict(key="none", line="We tried to roast you, but your habits are annoyingly good.", fix="Post your card and be insufferable about it.")
 
 
-def roast(r):
-    """Up to three jokes, the most striking first. Each has a key, a line and a fix.
+HEAT = {"mild": 1, "medium": 3, "crispy": 5}
+
+PARTING_SHOT = {
+    "The Scheduler": "You automated the work so you could spend more time asking how it's going.",
+    "The Conductor": "You have a whole orchestra of agents. Somebody should check what they're playing.",
+    "The Marathoner": "Your chats don't end. They get renewed for another season.",
+    "The Comeback Kid": "You never say goodbye to a chat. You say 'previously on'.",
+    "The Night Owl": "Claude doesn't sleep. That was never meant as a challenge.",
+    "The Weekend Builder": "Monday's you would love a note about whatever Saturday's you just started.",
+    "The Playwriter": "Your prompts have a second act. The answer was in the first.",
+    "The Sprinter": "Quick in, quick out. Claude is still holding the door.",
+    "The Quick Draw": "You draw fast. The target would like to know it's the target.",
+    "The Collector": "You own every tool in the shop. The shelf still isn't up.",
+    "The Second Drafter": "Your first prompt is a rumor. The second one is the brief.",
+}
+
+
+def parting_shot(r):
+    """One last line for the crispy setting, matched to the playing style."""
+    return PARTING_SHOT.get(style(r)["name"], "Good at everything, suspicious at nothing. We'll keep looking.")
+
+
+def roast(r, heat="medium"):
+    """The most striking jokes: one when mild, up to three at medium, up to five when crispy. Each has a key, a line and a fix.
 
     Tease habits only. Nothing here may poke at spelling, language, intelligence, health or private topics.
     """
@@ -223,5 +245,5 @@ def roast(r):
     # Lead with the joke that matches the playing style, so the card tells one story, then the most striking.
     lead = STYLE_JOKE.get(style(r)["name"])
     fired.sort(key=lambda x: (x[2].key != lead, -x[0], x[1]))
-    found = [rule.item(r, (week + pos) % len(rule.variants)) for _, pos, rule in fired[:3]]
+    found = [rule.item(r, (week + pos) % len(rule.variants)) for _, pos, rule in fired[:HEAT[heat]]]
     return found or [dict(FALLBACK)]

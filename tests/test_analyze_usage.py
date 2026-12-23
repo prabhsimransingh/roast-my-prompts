@@ -292,6 +292,18 @@ class RoastRules(unittest.TestCase):
         expected = [lead] + [rule.key for rule in fired if rule.key != lead]
         self.assertEqual([x["key"] for x in items], expected[:3])
 
+    def test_heat_sets_how_many_jokes(self):
+        r = self.loud()
+        counts = [len(self.roast.roast(r, h)) for h in ("mild", "medium", "crispy")]
+        self.assertEqual(counts, [1, 3, 5])
+        self.assertEqual(self.roast.roast(r, "mild")[0], self.roast.roast(r, "crispy")[0])
+
+    def test_every_named_style_has_a_parting_shot(self):
+        import inspect, re
+        names = set(re.findall(r'"(The [A-Z][A-Za-z ]+)"', inspect.getsource(self.roast.style))) - {"The All-Rounder"}
+        self.assertEqual(names, set(self.roast.PARTING_SHOT))
+        self.assertTrue(self.roast.parting_shot(self.demo))
+
     def test_same_week_agrees_and_next_week_differs(self):
         monday, sunday = self.with_week(self.loud(), "2026-12-21T09:00:00-08:00"), self.with_week(self.loud(), "2026-12-27T23:30:00-08:00")
         next_week = self.with_week(self.loud(), "2026-12-28T09:00:00-08:00")

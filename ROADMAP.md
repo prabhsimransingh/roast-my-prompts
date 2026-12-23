@@ -11,7 +11,7 @@ The goal: people laugh, share their card, and actually prompt better a week late
 
 ## Next
 - [ ] Logs from other coding agents, starting with Codex CLI
-- [ ] Roast intensity: mild, medium, extra crispy
+- [x] Roast intensity: mild, medium, extra crispy
 - [ ] Team roast: combine several redacted snapshots
 - [ ] Jokes in other languages
 
