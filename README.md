@@ -9,7 +9,7 @@ A Claude Code skill that roasts your prompting habits, then shows you how to fix
 [![tests](https://github.com/prabhsimransingh/roast-my-prompts/actions/workflows/test.yml/badge.svg)](https://github.com/prabhsimransingh/roast-my-prompts/actions/workflows/test.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-2f62d9.svg)](LICENSE)
 
-<img src="docs/card.png" width="720" alt="A shareable card headed My prompts got roasted, with a playing style, a joke, two scores and a chart of busy hours">
+![A shareable card headed My prompts got roasted, with a playing style, a joke, two scores and a chart of busy hours](docs/card.png)
 
 </div>
 
@@ -39,11 +39,13 @@ Then open `demo.html`.
 
 > "Claude is a language model, not a mind reader."
 
-> "You sent 22 quick questions to the biggest model. That is a limo to the mailbox."
+> "73% of your usage is in chats longer than most novels. No refunds on the sequel."
 
-> "That is not a workflow, it is a playlist."
+> "You sent 22 quick questions to a premium model. That is a limo to the mailbox."
 
-Every joke comes from a real number in your logs and arrives with a fix. It teases habits only, never your spelling, your English or what you were working on.
+> "You have 7 requests on repeat. That is not a workflow, it is a playlist."
+
+There are 17 kinds of burn and the lines change weekly. Every joke comes from a real number in your logs and arrives with a fix. It teases habits only, never your spelling, your English or what you were working on.
 
 ## Then it actually helps
 
@@ -52,9 +54,10 @@ Every joke comes from a real number in your logs and arrives with a fix. It teas
 - **Up to three things to change**, based on your own numbers.
 - **Your last 24 hours.** Files changed, plan steps finished and commits, across every chat.
 - **Which model for which job**, and which repeated work to automate.
+- **A rematch.** Save a snapshot today, come back later and see what got better.
 - **A card to share.** It has your style, scores and top roast, with no chat names or prompts.
 
-<img src="docs/report.png" alt="The visual report: scores, the roast, and results from the last 24 hours">
+![The visual report: scores, the roast, and results from the last 24 hours](docs/report.png)
 
 You can also ask plain questions, like *"Why do I keep hitting my limit?"* or *"What did I get done today?"*
 

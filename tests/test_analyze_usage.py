@@ -209,7 +209,8 @@ class Roast(Base):
         self.write([user("do something", 9 - i) for i in range(5)] + [reply("a", 1)])
         lines = self.run_it()["roast"]
         self.assertTrue(1 <= len(lines) <= 3 and all(x["line"] and x["fix"] for x in lines))
-        self.assertIn("mind reader", lines[0]["line"])
+        # Jokes are ordered by how striking their number is, so the short-prompt line is not always first.
+        self.assertIn("mind reader", " ".join(x["line"] for x in lines))
 
     def test_good_habits_get_a_compliment(self):
         self.write([user("Add a loading state to src/cart.tsx and keep the layout", 9), reply("a", 8, model="claude-sonnet-5-6", tools=["Edit"])])
@@ -226,6 +227,104 @@ class Snapshots(Base):
         save("2026-01-10.json", 30, "2026-01-10")
         found = au.latest_snapshot(self.tmp.name, dict(days=30, end="2026-01-10"))
         self.assertTrue(found.endswith("2026-01-01.json"))
+
+
+class RoastRules(unittest.TestCase):
+    """Every rule and every alternative line, checked on invented logs and on hand-set numbers."""
+
+    @classmethod
+    def setUpClass(cls):
+        import card
+        import roast
+        import demo
+        cls.card, cls.roast = card, roast
+        cls.tmp = tempfile.TemporaryDirectory()
+        until = dt.datetime.now().astimezone()
+        cls.demo = au.analyze(demo.write(os.path.join(cls.tmp.name, "demo")), until - dt.timedelta(days=30), until, au.load_prices(au.PRICES))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def with_week(self, r, generated):
+        return dict(json.loads(json.dumps(r)), generated=generated)
+
+    def loud(self):
+        """A report where every rule clears its threshold, so ranking and the three-joke cap get tested."""
+        r = json.loads(json.dumps(self.demo))
+        r["prompts"].update(short_pct=50, corrections_pct=20, repeated_requests=10, over_300_words=10, approvals_pct=50, median_words=80)
+        r["totals"].update(prompts=20, interrupts=20)
+        r["time"].update(evening_8pm_midnight_pct=60, weekend_pct=60)
+        r["context"]["bands"]["200-500K"]["cost_share_pct"], r["context"]["bands"]["over 500K"]["cost_share_pct"] = 30, 20
+        r["context"].update(top3_sessions_cost_pct=90)
+        r["top_sessions"] = [dict(title=str(i), project="p", prompts=1, cost_share_pct=10, peak_context=1) for i in range(5)]
+        r["opportunities"].update(light_turns_on_premium=dict(count=9, cost_share_pct=30, max_saving_pct=1),
+                                  cold_cache=dict(restarts=4, cost_share_pct=40), long_prompt_surcharge_pct=10)
+        r["tools"]["error_pct"] = 50
+        r["heaviest_windows"] = [dict(start="x", times_typical=9.0, chats=2, top_chat="t", top_chat_pct=50)]
+        r["level"]["breadth"]["score"], r["level"]["efficiency"]["score"] = 9, 2
+        return r
+
+    def test_every_line_of_every_rule_formats(self):
+        for r in (self.demo, self.loud()):
+            for rule in self.roast.RULES:
+                self.assertTrue(3 <= len(rule.variants) <= 4, rule.key)
+                for i in range(len(rule.variants)):
+                    item = rule.item(r, i)
+                    self.assertEqual(item["key"], rule.key)
+                    self.assertTrue(item["line"] and item["fix"], rule.key)
+                    self.assertLessEqual(len(item["line"]), 160, rule.key)
+                    self.assertNotIn("\u2014", item["line"] + item["fix"], rule.key)
+                    self.assertNotIn("{", item["line"] + item["fix"], rule.key)
+
+    def test_each_line_fits_on_the_card(self):
+        import textwrap
+        for rule in self.roast.RULES:
+            for i in range(len(rule.variants)):
+                self.assertLessEqual(len(textwrap.wrap(f"\u201c{rule.item(self.demo, i)['line']}\u201d", 74)), 2, rule.key)
+
+    def test_style_joke_leads_then_most_striking(self):
+        r = self.loud()
+        items = self.roast.roast(r)
+        self.assertEqual(len(items), 3)
+        fired = sorted((rule for rule in self.roast.RULES if rule.fires(r)), key=lambda rule: -rule.severity(r))
+        lead = self.roast.STYLE_JOKE[self.roast.style(r)["name"]]
+        expected = [lead] + [rule.key for rule in fired if rule.key != lead]
+        self.assertEqual([x["key"] for x in items], expected[:3])
+
+    def test_same_week_agrees_and_next_week_differs(self):
+        monday, sunday = self.with_week(self.loud(), "2026-12-21T09:00:00-08:00"), self.with_week(self.loud(), "2026-12-27T23:30:00-08:00")
+        next_week = self.with_week(self.loud(), "2026-12-28T09:00:00-08:00")
+        self.assertEqual(self.roast.roast(monday), self.roast.roast(sunday))
+        self.assertNotEqual(self.roast.roast(monday), self.roast.roast(next_week))
+
+    def test_every_item_has_key_line_and_fix(self):
+        for r in (self.demo, self.loud()):
+            for x in self.roast.roast(r):
+                self.assertEqual(set(x), {"key", "line", "fix"})
+
+    def test_fallback_when_nothing_fires(self):
+        r = self.loud()
+        saved = [rule.threshold for rule in self.roast.RULES]
+        for rule in self.roast.RULES:
+            rule.threshold = 10 ** 9
+        try:
+            self.assertEqual(self.roast.roast(r)[0]["key"], "none")
+        finally:
+            for rule, threshold in zip(self.roast.RULES, saved):
+                rule.threshold = threshold
+
+    def test_card_uses_the_leading_joke(self):
+        r = json.loads(json.dumps(self.demo))
+        r["style"] = dict(name="The Marathoner", line="Keeps one chat running for miles.")
+        r["roast"] = [dict(key="novel", line="NOVEL LINE", fix="f"), dict(key="short", line="SHORT LINE", fix="f")]
+        self.assertIn("NOVEL LINE", self.card.build(r))
+        self.assertNotIn("SHORT LINE", self.card.build(r))
+
+    def test_sample_size_gate_for_time_of_day(self):
+        r = json.loads(json.dumps(self.loud()))
+        r["totals"]["prompts"] = 3
+        self.assertNotIn("evening", [rule.key for rule in self.roast.RULES if rule.fires(r)])
 
 
 class CommandLine(Base):

@@ -1,6 +1,6 @@
 {
   "name": "roast-my-prompts",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Get your Claude Code prompts roasted, then fixed. See where your usage goes, what to change, and how to prompt better. Runs locally.",
   "author": {
     "name": "prabhsimransingh",

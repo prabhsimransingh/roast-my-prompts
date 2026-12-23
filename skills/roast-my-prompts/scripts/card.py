@@ -4,7 +4,6 @@ import textwrap
 
 FONT = "'Avenir Next','Segoe UI',system-ui,sans-serif"
 
-
 def _text(x, y, size, text, fill="#fff", weight=400, anchor="start"):
     return f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" font-weight="{weight}" text-anchor="{anchor}">{html.escape(str(text))}</text>'
 
@@ -13,9 +12,7 @@ def build(r):
     s, lv, t = r["style"], r["level"], r["time"]
     hours = [t["by_hour"][str(h)] for h in range(24)]
     top = max(hours) or 1
-    # Match the joke to the style where there is one, so the card tells a single story.
-    about = {"The Marathoner": "novels", "The Comeback Kid": "relationship"}.get(s["name"], "")
-    joke = next((x["line"] for x in r["roast"] if about and about in x["line"]), r["roast"][0]["line"])
+    joke = r["roast"][0]["line"]  # roast.py puts the joke that matches the style first
     peak = hours.index(max(hours))
     clock = f"{peak % 12 or 12} {'AM' if peak < 12 else 'PM'}"
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" font-family="{FONT}" role="img" aria-label="{html.escape(s["name"])}. Features {lv["breadth"]["score"]} of 10, efficiency {lv["efficiency"]["score"]} of 10.">',

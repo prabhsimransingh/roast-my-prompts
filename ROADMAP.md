@@ -2,12 +2,12 @@
 
 The goal: people laugh, share their card, and actually prompt better a week later.
 
-## Now (0.3)
+## Done in 0.3
 - [x] Read the logs once, so large histories load faster
-- [ ] More jokes, and variety from week to week
-- [ ] A rematch: see what improved since your last roast
-- [ ] One-click caption to go with your card
-- [ ] An easy way to send a joke or say a roast was unfair
+- [x] More jokes, and variety from week to week
+- [x] A rematch: see what improved since your last roast
+- [x] One-click caption to go with your card
+- [x] An easy way to send a joke or say a roast was unfair
 
 ## Next
 - [ ] Logs from other coding agents, starting with Codex CLI
