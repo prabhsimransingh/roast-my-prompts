@@ -1,79 +1,74 @@
 <div align="center">
 
-# gametape
+# 🔥 roast-my-prompts
 
-**Athletes watch game tape to get better. Now you can do it with Claude Code.**
+**Claude has read every prompt you ever typed. It has some notes.**
 
-Gametape reviews your past sessions and shows you where your usage goes, what to change next, and how to prompt better. Everything it reads stays on your computer until you ask Claude about it.
+A Claude Code skill that roasts your prompting habits, then shows you how to fix them.
 
-[![tests](https://github.com/prabhsimransingh/gametape/actions/workflows/test.yml/badge.svg)](https://github.com/prabhsimransingh/gametape/actions/workflows/test.yml)
+[![tests](https://github.com/prabhsimransingh/roast-my-prompts/actions/workflows/test.yml/badge.svg)](https://github.com/prabhsimransingh/roast-my-prompts/actions/workflows/test.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-2f62d9.svg)](LICENSE)
 
-<img src="docs/card.png" width="720" alt="A results card that reads The Comeback Kid, with feature and efficiency scores and a chart of busy hours">
+<img src="docs/card.png" width="720" alt="A shareable card headed My prompts got roasted, with a playing style, a joke, two scores and a chart of busy hours">
 
 </div>
 
-## Try it in 30 seconds
-
-See a full report made from invented data. No setup, and none of your logs are read:
-
-```bash
-git clone https://github.com/prabhsimransingh/gametape.git && cd gametape
-python3 skills/gametape/scripts/analyze_usage.py --demo --html demo.html
-```
-
-Open `demo.html` in your browser.
-
-## Install
+## Get roasted
 
 In Claude Code:
 
 ```
-/plugin marketplace add prabhsimransingh/gametape
-/plugin install gametape@gametape
+/plugin marketplace add prabhsimransingh/roast-my-prompts
+/plugin install roast-my-prompts@roast-my-prompts
 ```
 
-Start a new session and ask:
+Start a new session and say:
 
-> How can I use Claude better?
+> Roast my prompts
 
-Other things to ask: *"Why do I keep hitting my limit?"*, *"What did I get done in the last 24 hours?"*, *"Which model should I use for what?"*
+**Nervous?** Watch it roast an invented user first. This reads none of your logs:
 
-## What you get
+```bash
+git clone https://github.com/prabhsimransingh/roast-my-prompts.git && cd roast-my-prompts
+python3 skills/roast-my-prompts/scripts/analyze_usage.py --demo --html demo.html
+```
 
-- **Your last 24 hours.** Files changed, plan steps finished, commits and more, across every chat.
-- **Up to three things to change**, based on your own numbers.
+Then open `demo.html`.
+
+## Some of the burns
+
+> "Claude is a language model, not a mind reader."
+
+> "You sent 22 quick questions to the biggest model. That is a limo to the mailbox."
+
+> "That is not a workflow, it is a playlist."
+
+Every joke comes from a real number in your logs and arrives with a fix. It teases habits only, never your spelling, your English or what you were working on.
+
+## Then it actually helps
+
 - **Your prompts, rewritten.** What you typed next to a stronger version, ready to copy.
-- **Which model for which job**, using the kinds of work you actually do.
-- **What to automate**, and what to leave as a normal chat.
-- **A card to share**, with your playing style and scores. It has no chat names or prompts on it.
+- **What's eating your usage.** Often it's very long chats, or returning to a big one hours later, when Claude has to load it all again.
+- **Up to three things to change**, based on your own numbers.
+- **Your last 24 hours.** Files changed, plan steps finished and commits, across every chat.
+- **Which model for which job**, and which repeated work to automate.
+- **A card to share.** It has your style, scores and top roast, with no chat names or prompts.
 
-<img src="docs/report.png" alt="The visual report: scores, results from the last 24 hours, next steps and prompt rewrites">
+<img src="docs/report.png" alt="The visual report: scores, the roast, and results from the last 24 hours">
 
-## How it differs from a cost tracker
-
-Cost trackers tell you how much you used. Gametape is about what to do next. It looks for habits that burn usage without helping you:
-
-| Habit | Why it costs you |
-|---|---|
-| Very long chats | Claude re-reads the whole chat at every step |
-| Returning to a big chat hours later | The cache has expired, so everything loads again |
-| Quick questions on the largest model | A smaller one usually handles them |
-| Typing the same request every day | It could be a skill or a scheduled task |
-
-If you want live spending totals, use a cost tracker as well. They work well together.
+You can also ask plain questions, like *"Why do I keep hitting my limit?"* or *"What did I get done today?"*
 
 ## Privacy
 
 - The script uses only the Python standard library, makes no network calls and never changes your logs.
 - By default it prints numbers and chat titles, not your messages. When Claude runs it, that output becomes part of your Claude chat, like anything else in a session.
-- To suggest prompt rewrites, the skill asks for samples of your own prompts, which also enter that chat.
+- To rewrite your prompts, the skill asks for samples of them, which also enter that chat.
 - `--redact` hides chat titles and project names and leaves out coaching notes. Still look a report over before you share it.
 
 ## Use it without Claude
 
 ```bash
-cd skills/gametape/scripts
+cd skills/roast-my-prompts/scripts
 python3 analyze_usage.py                              # last 30 days, as text
 python3 analyze_usage.py --html report.html           # visual report
 python3 analyze_usage.py --card card.svg              # shareable card
@@ -83,25 +78,25 @@ python3 analyze_usage.py --compare last               # see what changed
 
 Needs Python 3.9 or later.
 
-## What the numbers can't tell you
+## The fine print
 
-- They cover Claude Code on this computer, not claude.ai or the mobile app.
+- It covers Claude Code on this computer, not claude.ai or the mobile app.
 - Dollar figures use public API prices as a yardstick. On a subscription they are not your bill.
 - Possible savings are upper limits and overlap, so don't add them up.
-- Scores follow simple published rules in [`analyze_usage.py`](skills/gametape/scripts/analyze_usage.py). They don't compare you with other people.
-- Claude Code's log format isn't an official interface, so an update could break something. Please open an issue if it does, without attaching your logs.
+- Scores follow simple rules you can read in [`analyze_usage.py`](skills/roast-my-prompts/scripts/analyze_usage.py). They don't compare you with other people.
+- Claude Code's log format isn't an official interface, so an update could break something. If it does, please open an issue, without attaching your logs.
 
-## Help make it better
+## Write a better burn
 
-Good first contributions:
+The best first contribution is a joke. Add one to `roast()` in `analyze_usage.py`. It needs:
 
-- **A new playing style** for the card. The rules are in `style()`.
-- **Support for another tool's logs**
-- **Updated prices** in `skills/gametape/assets/prices.json`
+1. A real number that triggers it
+2. One or two short sentences that tease a habit, not a person
+3. A fix that works
 
-Run the tests with `python3 -m unittest discover tests`. Please use invented logs only.
+New playing styles, updated prices and support for other tools' logs are welcome too. Run the tests with `python3 -m unittest discover tests`, and use invented logs only.
 
-If gametape taught you something about how you work, a star helps other people find it.
+If you got burned fairly, leave a ⭐ and send this to the friend who only types "fix it".
 
 ## License
 

@@ -373,7 +373,7 @@ def analyze(root, since, until, prices, project=None, only_sid=None):
         notes=dict(estimated_prices_for=sorted(inexact), long_prompt_models=sorted(tiered), prices_checked=prices["checked"], unreadable_lines=state["bad_lines"]),
     )
     out["level"] = level(out, calls)
-    out["style"] = style(out)
+    out["style"], out["roast"] = style(out), roast(out)
     if only_sid:
         out["session"] = session_block(out, calls, turns, state, collect_uses(root, since, until, only_sid), only_sid)
     out["_samples"] = dict(short=[t["text"] for t in short], corrections=[t["text"] for t in fixes],
@@ -488,6 +488,36 @@ def style(r):
     return next((dict(name=n, line=line) for ok, n, line in rules if ok), dict(name="The All-Rounder", line="A balanced game, with no obvious weak side."))
 
 
+def roast(r):
+    """Up to three jokes, each built from a real number and paired with a fix.
+
+    Tease habits only. Nothing here may poke at spelling, language, intelligence, health or private topics.
+    """
+    p, o, b = r["prompts"], r["opportunities"], r["context"]["bands"]
+    long_share = b["200-500K"]["cost_share_pct"] + b["over 500K"]["cost_share_pct"]
+    light = o["light_turns_on_premium"]
+    rules = [
+        (p["short_pct"] >= 20, f"{p['short_pct']:.0f}% of your prompts are five words or fewer. Claude is a language model, not a mind reader.",
+         "In a new chat, name the exact thing you want and what done looks like."),
+        (long_share >= 45, f"{long_share:.0f}% of your usage is in chats longer than most novels. No refunds on the sequel.",
+         "Start a new chat for each job, or at each milestone."),
+        (o["cold_cache"]["cost_share_pct"] >= 15, f"You went back to an old chat {o['cold_cache']['restarts']} times. Claude had to re-read the whole relationship.",
+         "Before a break, ask for a handoff note and start fresh with it."),
+        (light["cost_share_pct"] >= 8, f"You sent {light['count']} quick questions to the biggest model. That is a limo to the mailbox.",
+         "Make a mid-size model your default, and move up for hard problems."),
+        (p["corrections_pct"] >= 5, f"{p['corrections_pct']:.0f}% of your prompts are corrections. You and Claude need a shared calendar and possibly a counselor.",
+         "Show one example of what you want before asking for the rest."),
+        (p["repeated_requests"] >= 5, f"You have {p['repeated_requests']} requests on repeat. That is not a workflow, it is a playlist.",
+         "Turn the most common one into a skill or a scheduled task."),
+        (o["long_prompt_surcharge_pct"] >= 5, "You picked the budget model, then gave it a chat so long the price went up.",
+         "Use small models in short, new chats."),
+        (r["tools"]["error_pct"] >= 10, f"{r['tools']['error_pct']:.0f}% of tool runs failed. Claude is walking into a glass door on your behalf.",
+         "Find the most common error and fix its cause once."),
+    ]
+    found = [dict(line=line, fix=fix) for ok, line, fix in rules if ok][:3]
+    return found or [dict(line="We tried to roast you, but your habits are annoyingly good.", fix="Post your card and be insufferable about it.")]
+
+
 def last_day(root, until, prices):
     """What happened in the last 24 hours, across all chats."""
     since = until - dt.timedelta(hours=24)
@@ -597,11 +627,12 @@ def bar(n, top, width=24):
 
 def render(r):
     t, c, p, o = r["totals"], r["context"], r["prompts"], r["opportunities"]
-    L = [f"# Gametape: {r['period']['start']} to {r['period']['end']}", "",
+    L = [f"# Roast My Prompts: {r['period']['start']} to {r['period']['end']}", "",
          f"{t['prompts']} prompts in {t['sessions']} sessions on {r['period']['active_days']} active days. "
          f"{t['model_calls']:,} model calls, {t['tool_calls']:,} tool calls, {t['interrupts']} interruptions.",
          f"API-equivalent value: ${t['api_equivalent_usd']:,.2f} (${t['usd_per_prompt']} per prompt). "
          "On a subscription this is a yardstick for comparing work, not your bill.", ""]
+    L += ["## The roast"] + [f"- {x['line']} Fix: {x['fix']}" for x in r["roast"]] + [""]
     lv = r["level"]
     L += [f"## Level: {lv['name']}", f"Features {lv['breadth']['score']}/10, efficiency {lv['efficiency']['score']}/10 (a rule of thumb). "
           + "; ".join(f"{i['name']} {i['points']}/2 ({i['detail']})" for i in lv["breadth"]["items"] + lv["efficiency"]["items"]), ""]
@@ -707,7 +738,7 @@ def main():
     samples = r.pop("_samples")
     if only is None:
         r["achieved"] = last_day(a.root, until, load_prices(a.prices))
-    snapshots = os.path.join(base, "gametape")
+    snapshots = os.path.join(base, "roast-my-prompts")
     previous = None
     if a.compare:
         path = a.compare

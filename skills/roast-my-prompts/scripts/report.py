@@ -21,7 +21,7 @@ section{margin-top:36px}.lead{color:var(--soft);font-size:15px}small{font-size:1
 .gauges{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}.gauges svg{width:100%;max-width:170px;display:block;margin:0 auto}.gauges b{display:block;font-size:14px;font-weight:600}
 .tile{padding:16px 18px}.share svg{width:100%;height:auto;display:block;border-radius:14px}.share .foot{margin-top:12px}.fact{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.02em}.hot{color:var(--waste-ink)}.tile.hot{background:var(--waste-bg)}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin-top:12px;font-size:14px}.bar .t{grid-column:1/-1;height:9px;border-radius:4px;background:var(--tint)}.bar .f{display:block;height:100%;border-radius:4px;background:var(--use);min-width:3px}.bar span:first-child{overflow-wrap:anywhere}
-.act{display:grid;grid-template-columns:38px minmax(0,1fr);gap:14px;align-items:start}.act .n{width:38px;height:38px;border-radius:50%;background:var(--use);color:#fff;font-weight:700;display:grid;place-items:center}@media(prefers-color-scheme:dark){.act .n{color:#0c1120}}
+.three{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}.roast{background:var(--waste-bg);display:flex;flex-direction:column;gap:12px}.roast p{font-size:19px;line-height:1.35;font-weight:650;text-wrap:pretty}.roast small{margin-top:auto;color:var(--ink);font-size:14px}.swap .from p{font-size:14px;color:var(--waste-ink)}.act{display:grid;grid-template-columns:38px minmax(0,1fr);gap:14px;align-items:start}.act .n{width:38px;height:38px;border-radius:50%;background:var(--use);color:#fff;font-weight:700;display:grid;place-items:center}@media(prefers-color-scheme:dark){.act .n{color:#0c1120}}
 .swap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);border-radius:14px;overflow:hidden;margin-top:10px}.swap>div{padding:16px 18px;background:var(--card)}.swap .to{background:var(--tint)}.swap q{quotes:none;display:block;font-size:16px;margin:4px 0 8px;overflow-wrap:anywhere}.swap .from q{color:var(--soft)}
 .foot{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
 button{font:600 14px/1 inherit;font-family:inherit;color:var(--card);background:var(--ink);border:0;border-radius:99px;min-height:40px;padding:0 16px;cursor:pointer}button:hover{opacity:.85}button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--use);outline-offset:2px}
@@ -43,7 +43,7 @@ try{await navigator.clipboard.writeText(b.dataset.copy)}catch{const t=document.c
 if(!ok){const q=b.closest('.swap').querySelector('.to q');const r=document.createRange();r.selectNodeContents(q);const s=getSelection();s.removeAllRanges();s.addRange(r)}
 b.textContent=ok?'Copied':'Selected: press Ctrl+C or \u2318C';setTimeout(()=>b.textContent=old,2200)});
 document.getElementById('save').addEventListener('click',()=>{const s=document.querySelector('#card svg').cloneNode(true);s.setAttribute('width',1200);s.setAttribute('height',630);
-const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=2400;c.height=1260;c.getContext('2d').drawImage(i,0,0,2400,1260);const a=document.createElement('a');a.download='gametape-card.png';a.href=c.toDataURL('image/png');a.click()};
+const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=2400;c.height=1260;c.getContext('2d').drawImage(i,0,0,2400,1260);const a=document.createElement('a');a.download='my-roast.png';a.href=c.toDataURL('image/png');a.click()};
 i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(s))});
 """
 ICONS = {
@@ -114,10 +114,13 @@ def build(r, advice=None):
     oc = ach.get("outcomes", {})
     changes = (a.get("changes") or default_changes(r))[:3]
     H = ['<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         f'<title>Gametape report</title><style>{CSS}</style></head><body><main>',
+         f'<title>Roast My Prompts</title><style>{CSS}</style></head><body><main>',
          f'<header class="hero"><div><span class="badge">{e(lv["name"])} user</span><h1>{e(a.get("headline") or lv["summary"])}</h1>'
          f'<p>{e(a.get("level_note") or "")}</p><p style="margin-top:12px"><small>{e(r["period"]["start"])} to {e(r["period"]["end"])}</small></p></div>'
          f'<div class="gauges">{gauge(lv["breadth"]["score"], 10, "Features used", "#7ea6ff")}{gauge(lv["efficiency"]["score"], 10, "Efficiency", "#ff9a52")}</div></header>']
+
+    H.append('<section><h2>The roast</h2><p class="lead">All in good fun, all from your real numbers.</p><div class="grid three">' + "".join(
+        f'<div class="card roast"><p>{e(x["line"])}</p><small><b>The fix:</b> {e(x["fix"])}</small></div>' for x in r["roast"]) + "</div></section>")
 
     if ach:
         tiles = [(oc[k], label, " hot" if k == "messages_sent" else "") for k, label in OUTCOMES if oc.get(k)]
@@ -136,7 +139,8 @@ def build(r, advice=None):
 
     if a.get("prompts"):
         H.append('<section><h2>Better prompts</h2><p class="lead">Short follow-ups are fine. A little more detail in these could save a redo.</p>'
-                 + "".join(f'<div class="swap"><div class="from"><small>You typed</small><q>{e(x.get("before", ""))}</q></div>'
+                 + "".join(f'<div class="swap"><div class="from"><small>You typed</small><q>{e(x.get("before", ""))}</q>'
+                           + (f'<p>{e(x["roast"])}</p>' if x.get("roast") else "") + '</div>'
                            f'<div class="to"><small>Try this</small><q>{e(x.get("after", ""))}</q><div class="foot"><small>{e(x.get("why", ""))}</small>'
                            f'<button type="button" data-copy="{e(x.get("after", ""))}">Copy</button></div></div></div>' for x in a["prompts"][:2]) + "</section>")
 
@@ -156,7 +160,7 @@ def build(r, advice=None):
     H.append(f'<section><h2>When you work</h2><p class="lead">Busiest around {busiest}. {r["time"]["evening_8pm_midnight_pct"]:.0f}% of prompts are between 8 PM and midnight.</p>'
              f'<div class="card" style="margin-top:14px">{chart}</div></section>')
 
-    H.append(f'<section class="share"><h2>Your card</h2><p class="lead">Scores and habits only. No chat names or prompts, so it is safe to post.</p>'
+    H.append(f'<section class="share"><h2>Wear it with pride</h2><p class="lead">Scores, habits and one joke. No chat names or prompts, so it is safe to post.</p>'
              f'<div style="margin-top:14px" id="card">{card.build(r)}</div><div class="foot"><span></span><button type="button" id="save">Save as image</button></div></section>')
     H.append(f'<p style="margin-top:36px"><small>{e(a.get("caveat") or "Covers Claude Code on this computer only.")} Costs are list-price equivalents checked {e(r["notes"]["prices_checked"])}, not your bill. '
              'This page may show chat names, so check it before sharing.</small></p></main>'

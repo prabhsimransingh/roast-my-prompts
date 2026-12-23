@@ -1,0 +1,61 @@
+{
+ "headline": "Great work, buried under very long chats",
+ "level_note": "Invented data for a fictional user.",
+ "changes": [
+  {
+   "title": "Hand off before you stop for the day",
+   "how": "Ask for a note with the goal, decisions, files and what is left. Start fresh with it tomorrow.",
+   "why": "Reloading old chats after a break is this user's biggest avoidable cost."
+  },
+  {
+   "title": "One chat per feature",
+   "how": "Start a new chat when the checkout work is done, before search begins.",
+   "why": "Every step re-reads the whole chat."
+  }
+ ],
+ "prompts": [
+  {
+   "before": "make it better",
+   "after": "Cut the checkout form to one column, keep all fields, and match the spacing in src/cart.tsx.",
+   "why": "Names the change and the limits",
+   "roast": "Better how? Shinier? Taller?"
+  },
+  {
+   "before": "what is the status",
+   "after": "List what is open in this feature, with one next step for each.",
+   "why": "You get actions, not a recap",
+   "roast": "Claude's status: also wondering."
+  }
+ ],
+ "models": [
+  {
+   "work": "Everyday coding",
+   "model": "Sonnet"
+  },
+  {
+   "work": "Hard design problems",
+   "model": "Opus"
+  },
+  {
+   "work": "Quick checks in short chats",
+   "model": "Haiku"
+  }
+ ],
+ "automate": [
+  {
+   "task": "Status checks",
+   "use": "Scheduled task",
+   "why": "Same question every morning"
+  },
+  {
+   "task": "Release notes",
+   "use": "Skill",
+   "why": "Same steps each time"
+  },
+  {
+   "task": "Interview themes",
+   "use": "None: a normal chat",
+   "why": "Needs judgment"
+  }
+ ]
+}

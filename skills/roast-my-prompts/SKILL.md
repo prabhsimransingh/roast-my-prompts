@@ -1,11 +1,11 @@
 ---
-name: gametape
-description: Analyze how someone uses Claude Code and coach them to get more from it. Reads their local session logs to show when they work, what they work on, which chats, models and tools use the most tokens, and how their prompts perform, then recommends the few changes that matter most and offers to apply them. Use whenever someone asks about their AI or Claude usage, usage patterns or habits, hitting limits, token usage or cost, why their limit runs out, how to prompt better, which model to use for which task, what to automate, what they got done in the last day, or wants a weekly or monthly usage review, even if they only say "how can I use Claude better" or "why is this so expensive".
+name: roast-my-prompts
+description: Roast someone's Claude Code prompts and habits, then coach them to get more from it. Reads their local session logs to show when they work, what they work on, which chats, models and tools use the most tokens, and how their prompts perform, then recommends the few changes that matter most and offers to apply them. Use whenever someone says "roast my prompts" or asks about their AI or Claude usage, usage patterns or habits, hitting limits, token usage or cost, why their limit runs out, how to prompt better, which model to use for which task, what to automate, what they got done in the last day, or wants a weekly or monthly usage review, even if they only say "how can I use Claude better" or "why is this so expensive".
 license: MIT
 compatibility: Claude Code (terminal or desktop) with Python 3.9+. Reads ~/.claude/projects. No packages or network needed.
 ---
 
-# Gametape
+# Roast My Prompts
 
 Turn someone's own session logs into a short, honest coaching report. The value is in the two or three changes that fit this person, not in a wall of numbers.
 
@@ -17,6 +17,15 @@ Session logs hold everything a person has discussed: health, money, legal matter
 - Never copy private samples into a file, page or message meant for anyone else. For anything that will be shared, run with `--redact`, which hides chat titles and project names and leaves out coaching notes. `--card FILE` writes a results card with scores and habits only, made for sharing.
 - Do not upload or publish a report unless the person asks.
 
+## The roast
+
+The jokes get people to look; the fixes are why they stay. Every joke needs a true number or a real prompt behind it, and a fix beside it.
+
+- Tease habits, like endless chats, vague asks and repeated questions. Write like a friend at a birthday dinner, not a critic.
+- Never joke about spelling, grammar, English ability, intelligence, job, money, health, family or anything private in the prompts.
+- Keep it to one or two short sentences each. The script supplies up to three; add one per prompt rewrite if a good one comes to mind.
+- Read the room. If they are frustrated, worried about cost, or ask for a plain report, skip the jokes in your reply and go straight to the help.
+
 ## Workflow
 
 ### 1. Measure
@@ -25,7 +34,7 @@ Session logs hold everything a person has discussed: health, money, legal matter
 python3 <skill folder>/scripts/analyze_usage.py --days 30 --samples 20 --compare last
 ```
 
-Options: `--session ID` (one chat's own cost and outcomes; `latest` means the most recently active chat, which may be a scheduled run), `--days N`, `--project NAME`, `--json FILE`, `--save` (keeps a numbers-only snapshot in `~/.claude/gametape/`), `--compare last`, `--redact`. If it reports no logs, ask where they use Claude: chats on claude.ai and in the mobile app are not stored on the computer, so say the report covers Claude Code only.
+Options: `--session ID` (one chat's own cost and outcomes; `latest` means the most recently active chat, which may be a scheduled run), `--days N`, `--project NAME`, `--json FILE`, `--save` (keeps a numbers-only snapshot in `~/.claude/roast-my-prompts/`), `--compare last`, `--redact`. If it reports no logs, ask where they use Claude: chats on claude.ai and in the mobile app are not stored on the computer, so say the report covers Claude Code only.
 
 Match the period to the question. For "this week", run `--days 7` as well as 30 and say what changed. For "today" or "the last 24 hours", use the "Last 24 hours" section, which every run includes. Compare snapshots only over the same number of days.
 
@@ -69,7 +78,7 @@ Choose at most three changes. Rank them by how much they save or unblock, then b
 People take in a picture faster than a table, so finish with the report page. Write your coaching as JSON in a temporary folder, then:
 
 ```bash
-python3 <skill folder>/scripts/analyze_usage.py --days 30 --html <output folder>/gametape-report.html --advice advice.json
+python3 <skill folder>/scripts/analyze_usage.py --days 30 --html <output folder>/my-roast.html --advice advice.json
 ```
 
 ```json
@@ -77,7 +86,7 @@ python3 <skill folder>/scripts/analyze_usage.py --days 30 --html <output folder>
   "headline": "The most important finding, in one sentence",
   "level_note": "One or two sentences on what makes their use advanced or not",
   "changes": [{"title": "", "how": "what to do from now on", "why": "their evidence"}],
-  "prompts": [{"before": "", "after": "", "why": ""}],
+  "prompts": [{"before": "", "roast": "one short joke about this prompt", "after": "", "why": ""}],
   "models": [{"work": "their kind of work", "model": "", "why": ""}],
   "automate": [{"task": "", "use": "Skill, scheduled task, agent, or none", "why": ""}],
   "caveat": "What the numbers do not cover"

@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "gametape")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "roast-my-prompts")
 SCRIPT = os.path.join(ROOT, "scripts", "analyze_usage.py")
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import analyze_usage as au  # noqa: E402
@@ -202,6 +202,18 @@ class Outcomes(unittest.TestCase):
         self.assertEqual(au.pretty_tool("mcp__56edd86c__outlook_email_search"), "outlook_email_search")
 
 
+class Roast(Base):
+    def test_every_joke_has_a_fix(self):
+        self.write([user("do something", 9 - i) for i in range(5)] + [reply("a", 1)])
+        lines = self.run_it()["roast"]
+        self.assertTrue(1 <= len(lines) <= 3 and all(x["line"] and x["fix"] for x in lines))
+        self.assertIn("mind reader", lines[0]["line"])
+
+    def test_good_habits_get_a_compliment(self):
+        self.write([user("Add a loading state to src/cart.tsx and keep the layout", 9), reply("a", 8, model="claude-sonnet-5-6", tools=["Edit"])])
+        self.assertIn("annoyingly good", self.run_it()["roast"][0]["line"])
+
+
 class CommandLine(Base):
     def test_demo_and_card_need_no_logs(self):
         page, svg = os.path.join(self.tmp.name, "d.html"), os.path.join(self.tmp.name, "c.svg")
@@ -228,7 +240,7 @@ class CommandLine(Base):
     def test_private_text_stays_out_by_default(self):
         self.write([dict(type="custom-title", customTitle="Secret title"), user("my secret plan is here", 5), reply("a", 4)])
         out = self.cli("--json", os.path.join(self.tmp.name, "r.json"), "--save", "--redact", "--samples", "5")
-        saved = [os.path.join(self.tmp.name, "gametape", f) for f in os.listdir(os.path.join(self.tmp.name, "gametape"))]
+        saved = [os.path.join(self.tmp.name, "roast-my-prompts", f) for f in os.listdir(os.path.join(self.tmp.name, "roast-my-prompts"))]
         text = out.stdout
         for path in saved + [os.path.join(self.tmp.name, "r.json")]:
             with open(path) as f:
@@ -242,7 +254,7 @@ class CommandLine(Base):
         self.assertIn("No earlier snapshot", self.cli("--compare", "last").stdout)
         self.cli("--save")
         self.assertIn("nothing to compare yet", self.cli("--compare", "last").stdout)
-        folder = os.path.join(self.tmp.name, "gametape")
+        folder = os.path.join(self.tmp.name, "roast-my-prompts")
         path = os.path.join(folder, os.listdir(folder)[0])
         with open(path) as f:
             old = json.load(f)
