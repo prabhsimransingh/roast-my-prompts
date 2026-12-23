@@ -1,0 +1,11 @@
+{
+  "name": "roast-my-prompts",
+  "displayName": "Roast My Prompts",
+  "version": "1.0.0",
+  "description": "Get your prompts roasted, then fixed. Friendly jokes about your habits, each with a better way to ask.",
+  "author": {"name": "prabhsimransingh", "url": "https://github.com/prabhsimransingh"},
+  "homepage": "https://github.com/prabhsimransingh/roast-my-prompts",
+  "repository": "https://github.com/prabhsimransingh/roast-my-prompts",
+  "license": "MIT",
+  "keywords": ["prompting", "feedback", "humor", "writing", "coaching"]
+}
