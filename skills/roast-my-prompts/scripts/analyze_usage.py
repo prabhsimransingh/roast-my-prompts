@@ -633,20 +633,92 @@ def render(r):
     return "\n".join(L)
 
 
-def flat(r):
-    o = r["opportunities"]
-    return [("Prompts per active day", r["totals"]["prompts"] / max(1, r["period"]["active_days"])),
-            ("API-equivalent $ per prompt", r["totals"]["usd_per_prompt"]),
-            ("Typical tokens per call", r["context"]["median_tokens"]),
-            ("Very short prompts %", r["prompts"]["short_pct"]), ("Corrections %", r["prompts"]["corrections_pct"]),
-            ("Long-chat saving available %", o["long_context"]["max_saving_pct"]),
-            ("Light requests on premium, % of cost", o["light_turns_on_premium"]["cost_share_pct"]),
-            ("Tool error %", r["tools"]["error_pct"]), ("8 PM to midnight %", r["time"]["evening_8pm_midnight_pct"])]
+FLAT = [("Prompts per active day", lambda r: r["totals"]["prompts"] / max(1, r["period"]["active_days"])),
+        ("API-equivalent $ per prompt", lambda r: r["totals"]["usd_per_prompt"]),
+        ("Typical tokens per call", lambda r: r["context"]["median_tokens"]),
+        ("Very short prompts %", lambda r: r["prompts"]["short_pct"]), ("Corrections %", lambda r: r["prompts"]["corrections_pct"]),
+        ("Long-chat saving available %", lambda r: r["opportunities"]["long_context"]["max_saving_pct"]),
+        ("Light requests on premium, % of cost", lambda r: r["opportunities"]["light_turns_on_premium"]["cost_share_pct"]),
+        ("Tool error %", lambda r: r["tools"]["error_pct"]), ("8 PM to midnight %", lambda r: r["time"]["evening_8pm_midnight_pct"])]
+
+
+def _measure(get, snap):
+    """One number from a snapshot, or None when an older version did not save it."""
+    try:
+        v = get(snap)
+    except (KeyError, TypeError, IndexError):
+        return None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
 def compare(old, new):
     L = [f"## Change since {old['period']['end']}", "| Measure | Before | Now |", "|---|---|---|"]
-    return "\n".join(L + [f"| {k} | {a:,.2f} | {b:,.2f} |" for (k, a), (_, b) in zip(flat(old), flat(new))])
+    rows = []
+    for label, get in FLAT:
+        a, b = _measure(get, old), _measure(get, new)
+        if a is not None and b is not None:
+            rows.append(f"| {label} | {a:,.2f} | {b:,.2f} |")
+    return "\n".join(L + rows)
+
+
+def _long_share(s):
+    return sum(s["context"]["bands"][b]["cost_share_pct"] for b in ("200-500K", "over 500K"))
+
+
+# The rematch: label, how to read it from a snapshot, whether higher is better, and how to show it.
+REMATCH = [
+    ("Efficiency score", lambda s: s["level"]["efficiency"]["score"], True, "{:g} of 10"),
+    ("Share of usage in chats over 200K tokens", _long_share, False, "{:.1f}%"),
+    ("Share of usage spent reloading chats after breaks", lambda s: s["opportunities"]["cold_cache"]["cost_share_pct"], False, "{:.1f}%"),
+    ("Share of very short prompts", lambda s: s["prompts"]["short_pct"], False, "{:.1f}%"),
+    ("Share of corrections", lambda s: s["prompts"]["corrections_pct"], False, "{:.1f}%"),
+]
+
+
+def rematch(old, new):
+    """How the measures moved since an earlier snapshot of the same length. None when they can't be compared fairly."""
+    try:
+        if old["period"]["days"] != new["period"]["days"] or old["period"]["end"] == new["period"]["end"]:
+            return None
+        since = str(old["period"]["end"])
+    except (KeyError, TypeError):
+        return None
+    rows = []
+    for label, get, higher_better, fmt in REMATCH:
+        before, now = _measure(get, old), _measure(get, new)
+        if before is None or now is None:
+            continue
+        change = now - before
+        if abs(change) < 1:
+            word = "same"
+        else:
+            word = "better" if (change > 0) == higher_better else "worse"
+        rows.append(dict(label=label, before=fmt.format(before), now=fmt.format(now), word=word))
+    if len(rows) < 3:
+        return None
+    return dict(since=since, rows=rows, summary=_rematch_summary(rows, since))
+
+
+def _rematch_summary(rows, since):
+    better = sum(x["word"] == "better" for x in rows)
+    worse = sum(x["word"] == "worse" for x in rows)
+    n = len(rows)
+    if not better and not worse:
+        return f"Nothing has moved much since {since}: all {n} measures are about the same."
+    if not worse:
+        return f"Good news: {better} of {n} measures improved since {since}."
+    if not better:
+        return f"Not a clean win: {worse} of {n} measures got worse since {since}. The rows below show where."
+    if better > worse:
+        return f"Mostly good news: {better} of {n} measures improved since {since}, and {worse} got worse."
+    if worse > better:
+        return f"Mostly a step back: {worse} of {n} measures got worse since {since}, and {better} improved."
+    return f"A mixed result since {since}: {better} improved and {worse} got worse."
+
+
+def rematch_text(rm):
+    L = [f"## The rematch (since {rm['since']})", rm["summary"], "", "| Measure | Before | Now | Result |", "|---|---|---|---|"]
+    return "\n".join(L + [f"| {x['label']} | {x['before']} | {x['now']} | {x['word']} |" for x in rm["rows"]])
 
 
 def main():
@@ -669,11 +741,12 @@ def main():
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    demo_dir = None
+    demo_dir, earlier = None, None
     if a.demo:
         import demo
         demo_dir = tempfile.TemporaryDirectory()
         a.root, a.advice, a.save, a.compare = demo.write(demo_dir.name), a.advice or demo.ADVICE, False, None
+        earlier = demo.earlier
     if a.days < 1:
         ap.error("--days must be at least 1")
     if not os.path.isdir(a.root):
@@ -694,7 +767,7 @@ def main():
     if only is None:
         r["achieved"] = last_day(state, until, prices)
     snapshots = os.path.join(base, "roast-my-prompts")
-    previous = None
+    previous = earlier(r) if earlier else None
     if a.compare:
         path = a.compare
         if path == "last":
@@ -714,12 +787,15 @@ def main():
         for i, t in enumerate(safe["achieved"]["top"], 1):
             t["title"] = f"Chat {i}"
     print(render(safe if a.redact else r))
+    rm = rematch(previous, r) if previous else None
     if previous and previous["period"]["end"] == r["period"]["end"]:
         print("\nThe last snapshot is from today, so there is nothing to compare yet.")
     elif previous and previous["period"]["days"] != r["period"]["days"]:
         print(f"\nThe last snapshot covers {previous['period']['days']} days, so it can't be compared fairly with {r['period']['days']}. Use --days {previous['period']['days']}.")
     elif previous:
         print("\n" + compare(previous, r))
+        if rm:
+            print("\n" + rematch_text(rm))
     elif a.compare:
         print("\nNo earlier snapshot to compare with yet. Run with --save to start one.")
     if a.json:
@@ -734,7 +810,7 @@ def main():
             with open(a.advice, encoding="utf-8") as f:
                 advice = json.load(f)
         with open(a.html, "w", encoding="utf-8") as f:
-            f.write(report.build(safe if a.redact else r, advice))
+            f.write(report.build(safe if a.redact else r, advice, rm))
         print(f"\nVisual report: {os.path.abspath(a.html)}")
     if a.card:
         import card

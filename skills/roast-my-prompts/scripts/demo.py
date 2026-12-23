@@ -1,4 +1,5 @@
 """Invented logs for a fictional user, so anyone can see a report without sharing their own."""
+import copy
 import datetime as dt
 import json
 import os
@@ -45,3 +46,18 @@ def write(folder):
         with open(os.path.join(path, f"demo-{number}.jsonl"), "w") as f:
             f.write("\n".join(json.dumps(x) for x in rows))
     return folder
+
+
+def earlier(now):
+    """An invented snapshot from about 30 days before the demo. Most measures were worse then,
+    so most have improved. Efficiency slipped slightly since, so the rematch shows one 'worse'."""
+    old = copy.deepcopy(now)
+    end = dt.date.fromisoformat(now["period"]["end"]) - dt.timedelta(days=30)
+    start = dt.date.fromisoformat(now["period"]["start"]) - dt.timedelta(days=30)
+    old["period"].update(start=start.isoformat(), end=end.isoformat())
+    old["level"]["efficiency"]["score"] = min(10, now["level"]["efficiency"]["score"] + 2)
+    old["context"]["bands"]["over 500K"]["cost_share_pct"] = round(now["context"]["bands"]["over 500K"]["cost_share_pct"] + 8, 1)
+    old["opportunities"]["cold_cache"]["cost_share_pct"] = round(now["opportunities"]["cold_cache"]["cost_share_pct"] + 5, 1)
+    old["prompts"]["short_pct"] = round(now["prompts"]["short_pct"] + 3, 1)
+    old["prompts"]["corrections_pct"] = round(now["prompts"]["corrections_pct"] + 2, 1)
+    return old
