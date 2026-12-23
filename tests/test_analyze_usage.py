@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "gametape")
 SCRIPT = os.path.join(ROOT, "scripts", "analyze_usage.py")
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import analyze_usage as au  # noqa: E402
@@ -185,7 +185,41 @@ class Report(Base):
         self.assertEqual(self.run_it()["level"]["name"], "Getting started")
 
 
+class Outcomes(unittest.TestCase):
+    def test_plan_steps_ticked_off_later_are_counted(self):
+        plan = "mcp__ccd_turn__update_plan"
+        items = [dict(content="a", status="in_progress"), dict(content="b", status="pending"), dict(content="c", status="pending")]
+        uses = [(plan, dict(items=items), "f"), (plan, dict(advance=True), "f"), (plan, dict(done=[2]), "f"),
+                ("TodoWrite", dict(todos=[dict(content="x", status="completed")]), "g"), ("TaskUpdate", dict(taskId="1", status="completed"), "h")]
+        self.assertEqual(au.tally(uses)["steps_done"], 4)
+
+    def test_commits(self):
+        uses = [("Bash", dict(command=c), "f") for c in ("git commit -m x", "cd a && git -c user.name=x commit -q", "git log", "echo commit")]
+        self.assertEqual(au.tally(uses)["commits"], 2)
+
+    def test_connector_ids_are_hidden(self):
+        self.assertEqual(au.pretty_tool("mcp__56edd86c__outlook_email_search"), "outlook_email_search")
+
+
 class CommandLine(Base):
+    def test_demo_and_card_need_no_logs(self):
+        page, svg = os.path.join(self.tmp.name, "d.html"), os.path.join(self.tmp.name, "c.svg")
+        out = self.cli("--demo", "--html", page, "--card", svg)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        with open(svg, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("The ", text)
+        self.assertNotIn("Checkout", text)
+
+    def test_redacted_page_leaves_out_coaching_notes(self):
+        self.write([dict(type="custom-title", customTitle="Secret title"), user("my secret plan is here", 5), reply("a", 4)])
+        note, page = os.path.join(self.tmp.name, "n.json"), os.path.join(self.tmp.name, "p.html")
+        with open(note, "w") as f:
+            json.dump(dict(headline="quoted secret"), f)
+        self.cli("--redact", "--html", page, "--advice", note)
+        with open(page, encoding="utf-8") as f:
+            self.assertNotIn("ecret", f.read())
+
     def cli(self, *args):
         env = dict(os.environ, CLAUDE_CONFIG_DIR=self.tmp.name)
         return subprocess.run([sys.executable, SCRIPT, *args], env=env, capture_output=True, text=True)
@@ -193,7 +227,7 @@ class CommandLine(Base):
     def test_private_text_stays_out_by_default(self):
         self.write([dict(type="custom-title", customTitle="Secret title"), user("my secret plan is here", 5), reply("a", 4)])
         out = self.cli("--json", os.path.join(self.tmp.name, "r.json"), "--save", "--redact", "--samples", "5")
-        saved = [os.path.join(self.tmp.name, "ai-usage", f) for f in os.listdir(os.path.join(self.tmp.name, "ai-usage"))]
+        saved = [os.path.join(self.tmp.name, "gametape", f) for f in os.listdir(os.path.join(self.tmp.name, "gametape"))]
         text = out.stdout
         for path in saved + [os.path.join(self.tmp.name, "r.json")]:
             with open(path) as f:
@@ -207,7 +241,7 @@ class CommandLine(Base):
         self.assertIn("No earlier snapshot", self.cli("--compare", "last").stdout)
         self.cli("--save")
         self.assertIn("nothing to compare yet", self.cli("--compare", "last").stdout)
-        folder = os.path.join(self.tmp.name, "ai-usage")
+        folder = os.path.join(self.tmp.name, "gametape")
         path = os.path.join(folder, os.listdir(folder)[0])
         with open(path) as f:
             old = json.load(f)

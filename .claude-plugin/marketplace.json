@@ -1,0 +1,16 @@
+{
+  "name": "gametape",
+  "owner": {
+    "name": "prabhsimransingh"
+  },
+  "metadata": {
+    "description": "Game tape for your Claude Code sessions: see where your usage goes, what to change, and how to prompt better. Runs locally."
+  },
+  "plugins": [
+    {
+      "name": "gametape",
+      "source": "./",
+      "description": "Game tape for your Claude Code sessions: see where your usage goes, what to change, and how to prompt better. Runs locally."
+    }
+  ]
+}

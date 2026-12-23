@@ -1,0 +1,30 @@
+"""A 1200 x 630 results card (SVG) holding scores and habits only: no chat names, projects or prompts."""
+import html
+
+FONT = "'Avenir Next','Segoe UI',system-ui,sans-serif"
+
+
+def _text(x, y, size, text, fill="#fff", weight=400, anchor="start"):
+    return f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" font-weight="{weight}" text-anchor="{anchor}">{html.escape(str(text))}</text>'
+
+
+def build(r):
+    s, lv, t = r["style"], r["level"], r["time"]
+    hours = [t["by_hour"][str(h)] for h in range(24)]
+    top = max(hours) or 1
+    peak = hours.index(max(hours))
+    clock = f"{peak % 12 or 12} {'AM' if peak < 12 else 'PM'}"
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" font-family="{FONT}" role="img" aria-label="{html.escape(s["name"])}. Features {lv["breadth"]["score"]} of 10, efficiency {lv["efficiency"]["score"]} of 10.">',
+           '<rect width="1200" height="630" fill="#13203f"/>', _text(64, 92, 26, "My Claude Code playing style", "#c6d1ec", 500),
+           _text(60, 190, 88, s["name"], weight=750), _text(64, 242, 30, s["line"], "#c6d1ec")]
+    for x, label, score, color in ((64, "Features", lv["breadth"]["score"], "#7ea6ff"), (330, "Efficiency", lv["efficiency"]["score"], "#ff9a52")):
+        out += [_text(x, 368, 76, score, color, 750), _text(x + (100 if score > 9 else 60), 368, 30, "/ 10", "#c6d1ec"), _text(x, 406, 24, label)]
+    for x, value, label in ((640, f"{r['totals']['prompts']:,}", "prompts"), (840, r["period"]["active_days"], "active days"), (990, clock, "busiest hour")):
+        out += [_text(x, 360, 44, value, weight=700), _text(x, 398, 22, label, "#c6d1ec")]
+    for h, n in enumerate(hours):
+        size = max(4, 104 * n / top)
+        out.append(f'<rect x="{64 + h * 44.8:.1f}" y="{548 - size:.1f}" width="38" height="{size:.1f}" rx="4" fill="{"#ff9a52" if h == peak else "#7ea6ff"}"/>')
+    for h in (0, 6, 12, 18):
+        out.append(_text(64 + h * 44.8, 582, 20, f"{h % 12 or 12} {'AM' if h < 12 else 'PM'}", "#c6d1ec"))
+    out += [_text(1136, 92, 26, "gametape", "#fff", 700, "end"), "</svg>"]
+    return "".join(out)

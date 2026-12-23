@@ -7,6 +7,7 @@ never writes to the logs. Prompt text is left out unless you pass --samples.
   python3 analyze_usage.py --days 30
   python3 analyze_usage.py --days 30 --json usage.json --save
   python3 analyze_usage.py --compare last
+  python3 analyze_usage.py --demo --html demo.html     (invented data, nothing of yours)
 """
 import argparse
 import collections
@@ -17,6 +18,7 @@ import os
 import re
 import statistics
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PRICES = os.path.join(HERE, "..", "assets", "prices.json")
@@ -133,8 +135,11 @@ def parse_file(path, since, until, state):
     is_sub = "/subagents/" in path.replace(os.sep, "/")
     sid = os.path.basename(path)[:-6]
     turn, calls, results = None, {}, {}
-    with open(path, errors="ignore") as f:
+    with open(path, encoding="utf-8", errors="ignore") as f:
         for line in f:
+            # Skip bookkeeping entries without parsing them: they make up much of a large log.
+            if line.startswith('{"') and '"assistant"' not in line and '"user"' not in line and 'itle"' not in line:
+                continue
             try:
                 o = json.loads(line)
             except ValueError:
@@ -351,9 +356,9 @@ def analyze(root, since, until, prices, project=None, only_sid=None):
                      short_pct=share(len(short), len(human)), approvals_pct=share(len(approvals), len(human)),
                      corrections=len(fixes), corrections_pct=share(len(fixes), len(human)),
                      over_300_words=sum(w > 300 for w in words), repeated_requests=len(repeats)),
-        tools=dict(top=dict(tools.most_common(12)), errors=sum(state["tool_errors"].values()),
+        tools=dict(top={pretty_tool(k): v for k, v in tools.most_common(12)}, errors=sum(state["tool_errors"].values()),
                    error_pct=share(sum(state["tool_errors"].values()), sum(tools.values())),
-                   largest_outputs_tokens_est={k: v // 4 for k, v in state["tool_chars"].most_common(8)}),
+                   largest_outputs_tokens_est={pretty_tool(k): v // 4 for k, v in state["tool_chars"].most_common(8)}),
         top_sessions=[dict(title=state["titles"].get(k, "untitled"), project=v["project"], prompts=v["prompts"],
                            cost_share_pct=share(v["usd"], total), peak_context=v["peak"])
                       for k, v in ranked if not v["sub"]][:8],
@@ -368,79 +373,40 @@ def analyze(root, since, until, prices, project=None, only_sid=None):
         notes=dict(estimated_prices_for=sorted(inexact), long_prompt_models=sorted(tiered), prices_checked=prices["checked"], unreadable_lines=state["bad_lines"]),
     )
     out["level"] = level(out, calls)
+    out["style"] = style(out)
     if only_sid:
-        out["session"] = session_block(out, calls, turns, state, files, only_sid)
+        out["session"] = session_block(out, calls, turns, state, collect_uses(root, since, until, only_sid), only_sid)
     out["_samples"] = dict(short=[t["text"] for t in short], corrections=[t["text"] for t in fixes],
                            repeated=[f"{n}x {p}" for p, n in repeats], recent=[t["text"] for t in human[-400:]])
     return out
 
 
-def current_session(root, human_only=False):
-    """The most recently used chat in the logs, skipping subagent files.
-    With human_only, skip chats that were only ever driven by scheduled runs or other agents."""
-    tops = sorted((f for f in glob.glob(os.path.join(root, "**", "*.jsonl"), recursive=True)
-                   if "/subagents/" not in f.replace(os.sep, "/")), key=os.path.getmtime, reverse=True)
-    for f in tops:
-        if not human_only:
-            return os.path.basename(f)[:-6]
-        with open(f, errors="ignore") as fh:
-            if any('"origin":{"kind":"human"}' in line for line in fh):
-                return os.path.basename(f)[:-6]
-    return None
+def current_session(root):
+    """The most recently used chat in the logs, skipping subagent files."""
+    tops = [f for f in glob.glob(os.path.join(root, "**", "*.jsonl"), recursive=True)
+            if "/subagents/" not in f.replace(os.sep, "/")]
+    return os.path.basename(max(tops, key=os.path.getmtime))[:-6] if tops else None
 
 
-def session_block(out, calls, turns, state, files, sid):
-    """What one chat cost, and what it produced: files, drafts, uploads, schedules, and so on."""
-    uses, seen = [], set()
-    for path in files:
-        with open(path, errors="ignore") as f:
-            for line in f:
-                try:
-                    o = json.loads(line)
-                except ValueError:
-                    continue
-                msg = o.get("message")
-                content = msg.get("content") if isinstance(msg, dict) else None
-                for b in content if isinstance(content, list) else []:
-                    if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("id") not in seen:
-                        seen.add(b.get("id"))
-                        args = b.get("input") if isinstance(b.get("input"), dict) else {}
-                        uses.append((b.get("name", "?"), args))
-    names = collections.Counter(n for n, _ in uses)
-
-    def count(pattern):
-        return sum(v for k, v in names.items() if re.search(pattern, k))
-
-    paths = {i["file_path"] for n, i in uses if n in ("Write", "Edit", "MultiEdit", "NotebookEdit") and i.get("file_path")}
-    done = max([sum(1 for x in i["items"] if isinstance(x, dict) and x.get("status") == "completed")
-                for n, i in uses if n == "update_plan" and isinstance(i.get("items"), list)] or [0])
-    outputs = (len(paths) + count(r"create_draft") + count(r"file_upload|upload_file") + count(r"publish")
-               + count(r"(create|update)_scheduled_task"))
+def session_block(out, calls, turns, state, uses, sid):
+    """What one chat cost, and what it produced."""
     starts = [t["ts"] for t in turns] or [c["ts"] for c in calls]
-    start, end = min(starts), max(c["ts"] for c in calls)
-    usd = out["totals"]["api_equivalent_usd"]
-    return dict(
-        id=sid, title=state["titles"].get(sid, "untitled"), start=start.isoformat(timespec="minutes"),
-        minutes=round((end - start).total_seconds() / 60), prompts=out["totals"]["prompts"],
-        model_calls=out["totals"]["model_calls"], tool_calls=sum(names.values()), usd=usd,
-        usd_per_output=round(usd / outputs, 2) if outputs else None,
-        peak_tokens=max(c["prompt"] for c in calls), models=list(out["models"].keys()),
-        outcomes=dict(files_changed=len(paths), file_names=sorted(os.path.basename(p) for p in paths)[:12],
-                      drafts_created=count(r"create_draft"), uploads=count(r"file_upload|upload_file"),
-                      published=count(r"publish"), scheduled_changes=count(r"(create|update)_scheduled_task"),
-                      messages_sent=count(r"send_(mail|message|draft)"),
-                      pages_opened=names.get("mcp__claude-in-chrome__navigate", 0),
-                      plan_steps_completed=done, turns_closed=names.get("mcp__ccd_turn__wrap_up", 0)))
+    return dict(id=sid, title=next((t for k, t in state["titles"].items() if k.startswith(sid)), "untitled"),
+                minutes=round((max(c["ts"] for c in calls) - min(starts)).total_seconds() / 60),
+                prompts=out["totals"]["prompts"], usd=out["totals"]["api_equivalent_usd"],
+                peak_tokens=max(c["prompt"] for c in calls), outcomes=tally(uses))
 
 
-def collect_uses(root, since, until):
+def collect_uses(root, since, until, only=None):
     """Every tool call made in a time window, across all chats (duplicates from forked chats removed)."""
     uses, seen = [], set()
     for f in glob.glob(os.path.join(root, "**", "*.jsonl"), recursive=True):
-        if os.path.getmtime(f) < since.timestamp():
+        if os.path.getmtime(f) < since.timestamp() or (only and only not in f):
             continue
-        with open(f, errors="ignore") as fh:
+        with open(f, encoding="utf-8", errors="ignore") as fh:
             for line in fh:
+                if '"tool_use"' not in line:
+                    continue
                 try:
                     o = json.loads(line)
                     ts = dt.datetime.fromisoformat(o["timestamp"].replace("Z", "+00:00")).astimezone()
@@ -458,22 +424,68 @@ def collect_uses(root, since, until):
     return uses
 
 
+OUTCOMES = [("files_changed", "files changed"), ("steps_done", "plan steps finished"), ("commits", "git commits"),
+            ("drafts_created", "drafts written"), ("uploads", "files uploaded"), ("web_lookups", "web lookups"),
+            ("scheduled_changes", "schedule changes"), ("published", "published by a connector"), ("messages_sent", "sent by a connector")]
+OUTCOME_NOTE = ("Counts what the logs record directly. Files written by shell commands, and anything sent or posted by "
+                "clicking in a browser, are not included.")
+
+
 def tally(uses):
-    """What the tool calls produced: files, drafts, uploads, publishes, schedules, messages sent, and so on."""
+    """What the tool calls produced. Plans are replayed, since most steps are ticked off one at a time."""
     names = collections.Counter(n for n, _, _ in uses)
 
     def count(pattern):
         return sum(v for k, v in names.items() if re.search(pattern, k))
 
     paths = {i["file_path"] for n, i, _ in uses if n in ("Write", "Edit", "MultiEdit", "NotebookEdit") and i.get("file_path")}
-    done = collections.defaultdict(int)  # per chat file: the most steps ever marked done (approximate across plans)
+    steps, plans, commits = set(), {}, 0
     for n, i, f in uses:
-        if n == "update_plan" and isinstance(i.get("items"), list):
-            done[f] = max(done[f], sum(1 for x in i["items"] if isinstance(x, dict) and x.get("status") == "completed"))
-    return dict(files_changed=len(paths), drafts_created=count(r"create_draft"), uploads=count(r"file_upload|upload_file"),
-                published=count(r"publish"), scheduled_changes=count(r"(create|update)_scheduled_task"),
-                messages_sent=count(r"send_(mail|message|draft)"), pages_opened=names.get("mcp__claude-in-chrome__navigate", 0),
-                plan_steps_completed=sum(done.values()), turns_closed=names.get("mcp__ccd_turn__wrap_up", 0))
+        if n == "Bash" and re.search(r"\bgit\b[^|;&\n]*\scommit\b", str(i.get("command", ""))):
+            commits += 1
+        elif n == "TaskUpdate" and i.get("status") == "completed":
+            steps.add((f, i.get("taskId")))
+        elif n == "TodoWrite" or n.endswith("update_plan"):
+            items = i.get("todos") or i.get("items")
+            if isinstance(items, list):
+                plans[f] = [dict(x) for x in items if isinstance(x, dict)]
+            else:
+                plan = plans.get(f, [])
+                done = {k for k in i.get("done") or [] if isinstance(k, int)}
+                for k, x in enumerate(plan, 1):
+                    if k in done or (i.get("advance") and x.get("status") == "in_progress"):
+                        x["status"] = "completed"
+                if i.get("advance"):
+                    following = next((x for x in plan if x.get("status") == "pending"), None)
+                    if following:
+                        following["status"] = "in_progress"
+            steps |= {(f, x.get("content")) for x in plans.get(f, []) if x.get("status") == "completed"}
+    return dict(files_changed=len(paths), steps_done=len(steps), commits=commits, drafts_created=count(r"create_\w*draft"),
+                uploads=count(r"file_upload|upload_file"), web_lookups=count(r"^Web(Search|Fetch)$"),
+                scheduled_changes=count(r"(create|update)_scheduled_task"), published=count(r"__publish"),
+                messages_sent=count(r"send_(mail|message|draft)$|__(reply|forward)$"))
+
+
+def outcome_line(oc):
+    return ", ".join(f"{oc[k]} {label}" for k, label in OUTCOMES if oc[k]) or "nothing the logs record directly"
+
+
+def pretty_tool(name):
+    """Connector tools carry long ids; show only the readable part."""
+    return name.split("__", 2)[2] if name.startswith("mcp__") and name.count("__") >= 2 else name
+
+
+def style(r):
+    """A light-hearted label for the shareable card, chosen by fixed rules."""
+    b, t, by = r["context"]["bands"], r["time"], r["started_by"]
+    rules = [(by.get("subagents", 0) + by.get("scheduled", 0) >= 20, "The Conductor", "Keeps a whole team of agents playing."),
+             (b["200-500K"]["cost_share_pct"] + b["over 500K"]["cost_share_pct"] >= 50, "The Marathoner", "Keeps one chat running for miles."),
+             (r["opportunities"]["cold_cache"]["cost_share_pct"] >= 20, "The Comeback Kid", "Always returns to the old chat."),
+             (t["evening_8pm_midnight_pct"] >= 40, "The Night Owl", "Does the best work after 8 PM."),
+             (t["weekend_pct"] >= 40, "The Weekend Builder", "Saves the big plays for Saturday."),
+             (r["prompts"]["median_words"] >= 60, "The Playwriter", "Draws up the whole play before it starts."),
+             (b["under 50K"]["cost_share_pct"] + b["50-100K"]["cost_share_pct"] >= 60, "The Sprinter", "Short chats, quick finishes.")]
+    return next((dict(name=n, line=line) for ok, n, line in rules if ok), dict(name="The All-Rounder", line="A balanced game, with no obvious weak side."))
 
 
 def last_day(root, until, prices):
@@ -585,7 +597,7 @@ def bar(n, top, width=24):
 
 def render(r):
     t, c, p, o = r["totals"], r["context"], r["prompts"], r["opportunities"]
-    L = [f"# AI usage: {r['period']['start']} to {r['period']['end']}", "",
+    L = [f"# Gametape: {r['period']['start']} to {r['period']['end']}", "",
          f"{t['prompts']} prompts in {t['sessions']} sessions on {r['period']['active_days']} active days. "
          f"{t['model_calls']:,} model calls, {t['tool_calls']:,} tool calls, {t['interrupts']} interruptions.",
          f"API-equivalent value: ${t['api_equivalent_usd']:,.2f} (${t['usd_per_prompt']} per prompt). "
@@ -625,19 +637,13 @@ def render(r):
     L += ["## Tools", f"{r['tools']['errors']} errors ({r['tools']['error_pct']}% of calls).",
           "Largest outputs added to chats (estimated tokens): " + ", ".join(f"{k} {v:,}" for k, v in r["tools"]["largest_outputs_tokens_est"].items()), ""]
     if r.get("achieved"):
-        ach, oc = r["achieved"], r["achieved"]["outcomes"]
-        L += ["## Last 24 hours", f"{ach['prompts']} prompts across {ach['chats']} chats, ${ach['usd']:,.2f} API-equivalent.",
-              f"Produced: {oc['files_changed']} files changed, {oc['drafts_created']} drafts, {oc['uploads']} uploads, {oc['published']} published, "
-              f"{oc['scheduled_changes']} schedule changes, {oc['plan_steps_completed']} plan steps done (approximate), {oc['turns_closed']} tasks wrapped up.",
-              f"Messages sent: {oc['messages_sent']}" + (" (check that you meant to send them)." if oc["messages_sent"] else "."), ""]
+        ach = r["achieved"]
+        L += ["## Last 24 hours", f"{ach['prompts']} prompts in {ach['chats']} chats, ${ach['usd']:,.2f} API-equivalent.",
+              f"Recorded results: {outcome_line(ach['outcomes'])}.", OUTCOME_NOTE, ""]
     if r.get("session"):
-        s, oc = r["session"], r["session"]["outcomes"]
-        L += ["## This chat", f"{s['title']}: {s['prompts']} prompts over {s['minutes']} minutes, "
-              f"${s['usd']:,.2f} API-equivalent, largest step {s['peak_tokens']:,} tokens.",
-              f"Produced: {oc['files_changed']} files changed, {oc['drafts_created']} drafts, {oc['uploads']} uploads, "
-              f"{oc['published']} published, {oc['scheduled_changes']} schedule changes, {oc['plan_steps_completed']} plan steps completed.",
-              f"Messages sent from this chat: {oc['messages_sent']}." + (" Check that you meant to send them." if oc["messages_sent"] else ""),
-              (f"Cost per output: ${s['usd_per_output']:.2f}." if s["usd_per_output"] else "No measurable output yet."), ""]
+        x = r["session"]
+        L += ["## This chat", f"{x['title']}: {x['prompts']} prompts over {x['minutes']} minutes, ${x['usd']:,.2f} API-equivalent, "
+              f"largest step {x['peak_tokens']:,} tokens.", f"Recorded results: {outcome_line(x['outcomes'])}.", OUTCOME_NOTE, ""]
     n = r["notes"]
     L += [f"_Prices checked {n['prices_checked']}." + (f" Estimated from the same family for: {', '.join(n['estimated_prices_for'])}." if n["estimated_prices_for"] else "") + "_"]
     return "\n".join(L)
@@ -674,7 +680,16 @@ def main():
     ap.add_argument("--samples", type=int, default=0, metavar="N", help="print up to N of your own prompts per group (private)")
     ap.add_argument("--redact", action="store_true", help="hide chat titles and project names, for sharing")
     ap.add_argument("--prices", default=PRICES)
+    ap.add_argument("--card", metavar="FILE", help="write a shareable results card (SVG) with no private details")
+    ap.add_argument("--demo", action="store_true", help="use invented data, to see what a report looks like")
     a = ap.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    demo_dir = None
+    if a.demo:
+        import demo
+        demo_dir = tempfile.TemporaryDirectory()
+        a.root, a.advice, a.save, a.compare = demo.write(demo_dir.name), a.advice or demo.ADVICE, False, None
     if a.days < 1:
         ap.error("--days must be at least 1")
     if not os.path.isdir(a.root):
@@ -690,9 +705,9 @@ def main():
     if r is None:
         sys.exit(f"No Claude activity found in the last {a.days} days" + (" for that chat." if only else "."))
     samples = r.pop("_samples")
-    if a.html and only is None:
+    if only is None:
         r["achieved"] = last_day(a.root, until, load_prices(a.prices))
-    snapshots = os.path.join(base, "ai-usage")
+    snapshots = os.path.join(base, "gametape")
     previous = None
     if a.compare:
         path = a.compare
@@ -715,6 +730,8 @@ def main():
     print(render(safe if a.redact else r))
     if previous and previous["period"]["end"] == r["period"]["end"]:
         print("\nThe last snapshot is from today, so there is nothing to compare yet.")
+    elif previous and previous["period"]["days"] != r["period"]["days"]:
+        print(f"\nThe last snapshot covers {previous['period']['days']} days, so it can't be compared fairly with {r['period']['days']}. Use --days {previous['period']['days']}.")
     elif previous:
         print("\n" + compare(previous, r))
     elif a.compare:
@@ -725,12 +742,19 @@ def main():
     if a.html:
         import report
         advice = None
-        if a.advice:
-            with open(a.advice) as f:
+        if a.advice and a.redact:
+            print("\nCoaching notes were left out, because they can quote private prompts.")
+        elif a.advice:
+            with open(a.advice, encoding="utf-8") as f:
                 advice = json.load(f)
         with open(a.html, "w", encoding="utf-8") as f:
             f.write(report.build(safe if a.redact else r, advice))
         print(f"\nVisual report: {os.path.abspath(a.html)}")
+    if a.card:
+        import card
+        with open(a.card, "w", encoding="utf-8") as f:
+            f.write(card.build(r))
+        print(f"\nShareable card: {os.path.abspath(a.card)}")
     if a.save:
         os.makedirs(snapshots, exist_ok=True)
         path = os.path.join(snapshots, until.strftime("%Y-%m-%d-%H%M%S") + ".json")

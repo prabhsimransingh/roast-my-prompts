@@ -1,0 +1,20 @@
+{
+  "name": "gametape",
+  "version": "0.1.0",
+  "description": "Game tape for your Claude Code sessions: see where your usage goes, what to change, and how to prompt better. Runs locally.",
+  "author": {
+    "name": "prabhsimransingh",
+    "url": "https://github.com/prabhsimransingh"
+  },
+  "homepage": "https://github.com/prabhsimransingh/gametape",
+  "repository": "https://github.com/prabhsimransingh/gametape",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "skill",
+    "usage",
+    "tokens",
+    "prompting",
+    "coaching"
+  ]
+}

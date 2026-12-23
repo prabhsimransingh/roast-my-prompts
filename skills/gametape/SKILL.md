@@ -1,11 +1,11 @@
 ---
-name: ai-usage
-description: Analyze how someone uses Claude Code and coach them to get more from it. Reads their local session logs to show when they work, what they work on, which chats, models and tools use the most tokens, and how their prompts perform, then recommends the few changes that matter most and offers to apply them. Use whenever someone asks about their AI or Claude usage, usage patterns or habits, hitting limits, token usage or cost, why their limit runs out, how to prompt better, which model to use for which task, what to automate, or wants a weekly or monthly usage review, even if they only say "how can I use Claude better" or "why is this so expensive".
+name: gametape
+description: Analyze how someone uses Claude Code and coach them to get more from it. Reads their local session logs to show when they work, what they work on, which chats, models and tools use the most tokens, and how their prompts perform, then recommends the few changes that matter most and offers to apply them. Use whenever someone asks about their AI or Claude usage, usage patterns or habits, hitting limits, token usage or cost, why their limit runs out, how to prompt better, which model to use for which task, what to automate, what they got done in the last day, or wants a weekly or monthly usage review, even if they only say "how can I use Claude better" or "why is this so expensive".
 license: MIT
-compatibility: Claude Code (terminal or desktop) with Python 3.8+. Reads ~/.claude/projects. No packages or network needed.
+compatibility: Claude Code (terminal or desktop) with Python 3.9+. Reads ~/.claude/projects. No packages or network needed.
 ---
 
-# AI Usage
+# Gametape
 
 Turn someone's own session logs into a short, honest coaching report. The value is in the two or three changes that fit this person, not in a wall of numbers.
 
@@ -14,7 +14,7 @@ Turn someone's own session logs into a short, honest coaching report. The value 
 Session logs hold everything a person has discussed: health, money, legal matters, other people's names. So:
 
 - The script runs locally and prints numbers and chat titles only. `--samples N` also prints the person's own prompts into this conversation, so you can coach on prompting. Quoting a few back to them is fine. Choose ones with no names, health, money, legal or work-confidential details.
-- Never copy private samples into a file, page or message meant for anyone else. For anything that will be shared, run with `--redact`, which hides chat titles and project names.
+- Never copy private samples into a file, page or message meant for anyone else. For anything that will be shared, run with `--redact`, which hides chat titles and project names and leaves out coaching notes. `--card FILE` writes a results card with scores and habits only, made for sharing.
 - Do not upload or publish a report unless the person asks.
 
 ## Workflow
@@ -25,9 +25,13 @@ Session logs hold everything a person has discussed: health, money, legal matter
 python3 <skill folder>/scripts/analyze_usage.py --days 30 --samples 20 --compare last
 ```
 
-Options: `--session ID` (one chat's own cost and outcomes; `latest` means the most recently active chat, which may be a scheduled run), `--days N`, `--project NAME`, `--json FILE`, `--save` (keeps a numbers-only snapshot in `~/.claude/ai-usage/`), `--compare last`, `--redact`. If it reports no logs, ask where they use Claude: chats on claude.ai and in the mobile app are not stored on the computer, so say the report covers Claude Code only.
+Options: `--session ID` (one chat's own cost and outcomes; `latest` means the most recently active chat, which may be a scheduled run), `--days N`, `--project NAME`, `--json FILE`, `--save` (keeps a numbers-only snapshot in `~/.claude/gametape/`), `--compare last`, `--redact`. If it reports no logs, ask where they use Claude: chats on claude.ai and in the mobile app are not stored on the computer, so say the report covers Claude Code only.
 
-Match the period to the question: for "this week", run `--days 7` as well as 30 and say what changed.
+Match the period to the question. For "this week", run `--days 7` as well as 30 and say what changed. For "today" or "the last 24 hours", use the "Last 24 hours" section, which every run includes. Compare snapshots only over the same number of days.
+
+**Describe results carefully.** The 24-hour results count tool calls the logs record directly. They miss files written by shell commands and anything sent or posted by clicking in a browser, so never say "nothing was sent" or treat a count as proof that work was finished.
+
+If they have no logs yet or just want to look, run `--demo --html FILE`. It uses invented data, so say so.
 
 If a tool for plan limits is available (in the desktop app, `get_usage`), check it too. Percent of plan used matters more to a subscriber than dollars. When someone asks why they hit a limit:
 
@@ -65,7 +69,7 @@ Choose at most three changes. Rank them by how much they save or unblock, then b
 People take in a picture faster than a table, so finish with the report page. Write your coaching as JSON in a temporary folder, then:
 
 ```bash
-python3 <skill folder>/scripts/analyze_usage.py --days 30 --html <output folder>/ai-usage-report.html --advice advice.json
+python3 <skill folder>/scripts/analyze_usage.py --days 30 --html <output folder>/gametape-report.html --advice advice.json
 ```
 
 ```json
@@ -80,7 +84,7 @@ python3 <skill folder>/scripts/analyze_usage.py --days 30 --html <output folder>
 }
 ```
 
-Every field is optional. The page is one local file with no outside requests. Open it or send it to them with whatever tool is available. If they asked you not to create files, skip it and answer in the chat.
+The page shows up to three changes, two prompts and four automation ideas, so send only the best. It also includes the 24-hour results and a shareable card. Every field is optional. The page is one local file with no outside requests. Open it or send it to them with whatever tool is available. If they asked you not to create files, skip it and answer in the chat.
 
 **Is their usage advanced?** The report scores two things from 0 to 10: which features they use, and how efficiently they use them. Always give both, because they often differ: someone can run agents and schedules all day and still waste a quarter of their usage. It is a rule of thumb, not a ranking against other people, so never imply one.
 

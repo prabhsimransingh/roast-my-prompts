@@ -4,6 +4,9 @@ Color has one meaning: blue is ordinary use, orange is use that could be avoided
 """
 import html
 
+import card
+from analyze_usage import OUTCOME_NOTE, OUTCOMES
+
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 CSS = """
 :root{color-scheme:light dark;--bg:#eef1f6;--card:#fff;--ink:#141b2d;--soft:#54607a;--line:#dbe1ec;--use:#2f62d9;--use-rgb:47,98,217;--waste:#d9620f;--waste-ink:#a94605;--waste-bg:#fdeee2;--tint:#e8eefc;--hero:#13203f}
@@ -16,14 +19,14 @@ section{margin-top:36px}.lead{color:var(--soft);font-size:15px}small{font-size:1
 .hero h1{font-size:clamp(26px,3.8vw,40px);line-height:1.1;font-weight:700;letter-spacing:-.02em;text-wrap:balance;margin:12px 0}.hero p,.hero small{color:#c6d1ec}
 .badge{display:inline-block;background:#fff;color:#13203f;font-weight:650;font-size:13px;border-radius:99px;padding:4px 12px}
 .gauges{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}.gauges svg{width:100%;max-width:170px;display:block;margin:0 auto}.gauges b{display:block;font-size:14px;font-weight:600}
-.tile{padding:16px 18px}.fact{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.02em}.hot{color:var(--waste-ink)}.tile.hot{background:var(--waste-bg)}
+.tile{padding:16px 18px}.share svg{width:100%;height:auto;display:block;border-radius:14px}.share .foot{margin-top:12px}.fact{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.02em}.hot{color:var(--waste-ink)}.tile.hot{background:var(--waste-bg)}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin-top:12px;font-size:14px}.bar .t{grid-column:1/-1;height:9px;border-radius:4px;background:var(--tint)}.bar .f{display:block;height:100%;border-radius:4px;background:var(--use);min-width:3px}.bar span:first-child{overflow-wrap:anywhere}
 .act{display:grid;grid-template-columns:38px minmax(0,1fr);gap:14px;align-items:start}.act .n{width:38px;height:38px;border-radius:50%;background:var(--use);color:#fff;font-weight:700;display:grid;place-items:center}@media(prefers-color-scheme:dark){.act .n{color:#0c1120}}
 .swap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);border-radius:14px;overflow:hidden;margin-top:10px}.swap>div{padding:16px 18px;background:var(--card)}.swap .to{background:var(--tint)}.swap q{quotes:none;display:block;font-size:16px;margin:4px 0 8px;overflow-wrap:anywhere}.swap .from q{color:var(--soft)}
 .foot{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
 button{font:600 14px/1 inherit;font-family:inherit;color:var(--card);background:var(--ink);border:0;border-radius:99px;min-height:40px;padding:0 16px;cursor:pointer}button:hover{opacity:.85}button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--use);outline-offset:2px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chip{background:var(--tint);border-radius:99px;padding:6px 12px;font-size:14px}.chip b{font-weight:650}
-.rows{list-style:none;padding:0;margin:0}.rows li{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.rows li:last-child{border:0;padding-bottom:0}.rows li>span:first-child{flex:1;min-width:0}.rows small{display:block}
+.rows{list-style:none;padding:0;margin:0}.rows li{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.rows li:last-child{border:0;padding-bottom:0}.rows li>span:not(.ico):not(.chip){flex:1;min-width:0}.chip{white-space:nowrap}.rows small{display:block}
 .ico{width:38px;height:38px;border-radius:11px;background:var(--tint);color:var(--use);display:grid;place-items:center;flex:none}.ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .week{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr)) 36px;gap:3px;align-items:center;font-size:11px;color:var(--soft)}.week .c{height:24px;border-radius:4px}.week .c:hover{outline:2px solid var(--ink)}.week .h{height:60px;display:flex;align-items:flex-end}.week .h i{display:block;width:100%;background:var(--use);border-radius:3px 3px 0 0}.week .x{white-space:nowrap;overflow:visible}.week .r{text-align:right}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);font-size:13px;padding:6px 10px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:10;white-space:nowrap}
@@ -36,9 +39,12 @@ const tip=document.getElementById('tip');
 document.addEventListener('pointermove',e=>{const c=e.target.closest('[data-tip]');if(!c){tip.style.opacity=0;return}
 tip.textContent=c.dataset.tip;tip.style.opacity=1;const w=tip.offsetWidth;tip.style.left=Math.max(8,Math.min(e.clientX-w/2,innerWidth-w-8))+'px';tip.style.top=Math.max(8,e.clientY-42)+'px'});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const old=b.textContent;let ok=true;
-try{await navigator.clipboard.writeText(b.dataset.copy)}catch{const t=document.createElement('textarea');t.value=b.dataset.copy;document.body.append(t);t.select();ok=document.execCommand('copy');t.remove()}
-if(!ok){const q=b.closest('.swap').querySelector('q');const r=document.createRange();r.selectNodeContents(q);const s=getSelection();s.removeAllRanges();s.addRange(r)}
-b.textContent=ok?'Copied':'Press \u2318C to copy';setTimeout(()=>b.textContent=old,2200)});
+try{await navigator.clipboard.writeText(b.dataset.copy)}catch{const t=document.createElement('textarea');t.value=b.dataset.copy;document.body.append(t);t.select();document.execCommand('copy');t.remove();ok=false}
+if(!ok){const q=b.closest('.swap').querySelector('.to q');const r=document.createRange();r.selectNodeContents(q);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+b.textContent=ok?'Copied':'Selected: press Ctrl+C or \u2318C';setTimeout(()=>b.textContent=old,2200)});
+document.getElementById('save').addEventListener('click',()=>{const s=document.querySelector('#card svg').cloneNode(true);s.setAttribute('width',1200);s.setAttribute('height',630);
+const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=2400;c.height=1260;c.getContext('2d').drawImage(i,0,0,2400,1260);const a=document.createElement('a');a.download='gametape-card.png';a.href=c.toDataURL('image/png');a.click()};
+i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(s))});
 """
 ICONS = {
     "schedule": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
@@ -108,21 +114,18 @@ def build(r, advice=None):
     oc = ach.get("outcomes", {})
     changes = (a.get("changes") or default_changes(r))[:3]
     H = ['<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         f'<title>AI usage report</title><style>{CSS}</style></head><body><main>',
+         f'<title>Gametape report</title><style>{CSS}</style></head><body><main>',
          f'<header class="hero"><div><span class="badge">{e(lv["name"])} user</span><h1>{e(a.get("headline") or lv["summary"])}</h1>'
          f'<p>{e(a.get("level_note") or "")}</p><p style="margin-top:12px"><small>{e(r["period"]["start"])} to {e(r["period"]["end"])}</small></p></div>'
          f'<div class="gauges">{gauge(lv["breadth"]["score"], 10, "Features used", "#7ea6ff")}{gauge(lv["efficiency"]["score"], 10, "Efficiency", "#ff9a52")}</div></header>']
 
     if ach:
-        sent = oc.get("messages_sent", 0)
-        tiles = [(oc.get("files_changed", 0), "files changed", ""), (oc.get("drafts_created", 0), "drafts written", ""),
-                 (oc.get("published", 0), "published", ""), (oc.get("scheduled_changes", 0), "schedule changes", ""),
-                 (oc.get("plan_steps_completed", 0), "plan steps done", ""), (oc.get("turns_closed", 0), "tasks wrapped up", ""),
-                 (sent, "messages sent" + (" (check these)" if sent else ""), " hot" if sent else "")]
-        H.append(f'<section><h2>Last 24 hours</h2><p class="lead">{ach["prompts"]} prompts across {ach["chats"]} chats, about ${ach["usd"]:,.2f} at list prices.</p>'
-                 '<div class="grid four">' + "".join(f'<div class="card tile{c}"><div class="fact num">{e(v)}</div><small>{e(k)}</small></div>' for v, k, c in tiles) + "</div>")
+        tiles = [(oc[k], label, " hot" if k == "messages_sent" else "") for k, label in OUTCOMES if oc.get(k)]
+        H.append(f'<section><h2>Last 24 hours</h2><p class="lead">{ach["prompts"]} prompts in {ach["chats"]} chats, worth about ${ach["usd"]:,.2f} at API list prices.</p>'
+                 '<div class="grid four">' + "".join(f'<div class="card tile{c}"><div class="fact num">{v:,}</div><small>{e(k)}</small></div>' for v, k, c in tiles)
+                 + f'</div><p style="margin-top:10px"><small>{e(OUTCOME_NOTE)}</small></p>')
         if ach.get("top"):
-            H.append('<div class="card" style="margin-top:14px"><h3>Where the time went</h3>'
+            H.append('<div class="card" style="margin-top:14px"><h3>Where the usage went</h3>'
                      + bars([(t["title"], t["cost_share_pct"], f"{t['prompts']} prompts") for t in ach["top"]]) + "</div>")
         H.append("</section>")
 
@@ -132,7 +135,7 @@ def build(r, advice=None):
             for n, c in enumerate(changes, 1)) + "</div></section>")
 
     if a.get("prompts"):
-        H.append('<section><h2>Better prompts</h2><p class="lead">Short follow-ups are fine. These are the ones that cost a redo.</p>'
+        H.append('<section><h2>Better prompts</h2><p class="lead">Short follow-ups are fine. A little more detail in these could save a redo.</p>'
                  + "".join(f'<div class="swap"><div class="from"><small>You typed</small><q>{e(x.get("before", ""))}</q></div>'
                            f'<div class="to"><small>Try this</small><q>{e(x.get("after", ""))}</q><div class="foot"><small>{e(x.get("why", ""))}</small>'
                            f'<button type="button" data-copy="{e(x.get("after", ""))}">Copy</button></div></div></div>' for x in a["prompts"][:2]) + "</section>")
@@ -153,6 +156,8 @@ def build(r, advice=None):
     H.append(f'<section><h2>When you work</h2><p class="lead">Busiest around {busiest}. {r["time"]["evening_8pm_midnight_pct"]:.0f}% of prompts are between 8 PM and midnight.</p>'
              f'<div class="card" style="margin-top:14px">{chart}</div></section>')
 
+    H.append(f'<section class="share"><h2>Your card</h2><p class="lead">Scores and habits only. No chat names or prompts, so it is safe to post.</p>'
+             f'<div style="margin-top:14px" id="card">{card.build(r)}</div><div class="foot"><span></span><button type="button" id="save">Save as image</button></div></section>')
     H.append(f'<p style="margin-top:36px"><small>{e(a.get("caveat") or "Covers Claude Code on this computer only.")} Costs are list-price equivalents checked {e(r["notes"]["prices_checked"])}, not your bill. '
              'This page may show chat names, so check it before sharing.</small></p></main>'
              f'<div id="tip" aria-hidden="true"></div><script>{JS}</script></body></html>')
