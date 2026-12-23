@@ -675,6 +675,20 @@ REMATCH = [
 ]
 
 
+def latest_snapshot(folder, period):
+    """The newest snapshot that is fair to compare: same number of days, saved on an earlier date."""
+    found = sorted(glob.glob(os.path.join(folder, "*.json")), reverse=True)
+    for path in found:
+        try:
+            with open(path, encoding="utf-8") as f:
+                old = json.load(f)["period"]
+            if old["days"] == period["days"] and old["end"] < period["end"]:
+                return path
+        except (ValueError, KeyError, TypeError, OSError):
+            continue
+    return found[0] if found else None  # so the message can explain why it can't be compared
+
+
 def rematch(old, new):
     """How the measures moved since an earlier snapshot of the same length. None when they can't be compared fairly."""
     try:
@@ -771,8 +785,7 @@ def main():
     if a.compare:
         path = a.compare
         if path == "last":
-            found = sorted(glob.glob(os.path.join(snapshots, "*.json")))
-            path = found[-1] if found else None
+            path = latest_snapshot(snapshots, r["period"])
         if path:
             with open(path) as f:
                 previous = json.load(f)

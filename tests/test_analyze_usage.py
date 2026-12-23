@@ -216,6 +216,18 @@ class Roast(Base):
         self.assertIn("annoyingly good", self.run_it()["roast"][0]["line"])
 
 
+class Snapshots(Base):
+    def test_last_skips_today_and_other_lengths(self):
+        def save(name, days, end):
+            with open(os.path.join(self.tmp.name, name), "w") as f:
+                json.dump(dict(period=dict(days=days, end=end)), f)
+        save("2026-01-01.json", 30, "2026-01-01")
+        save("2026-01-09.json", 7, "2026-01-09")
+        save("2026-01-10.json", 30, "2026-01-10")
+        found = au.latest_snapshot(self.tmp.name, dict(days=30, end="2026-01-10"))
+        self.assertTrue(found.endswith("2026-01-01.json"))
+
+
 class CommandLine(Base):
     def test_demo_and_card_need_no_logs(self):
         page, svg = os.path.join(self.tmp.name, "d.html"), os.path.join(self.tmp.name, "c.svg")
