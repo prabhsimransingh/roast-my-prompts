@@ -1,4 +1,4 @@
-# ai-usage
+# tokenscope
 
 **See how you actually use Claude, and get practical ways to use it better.**
 
@@ -20,7 +20,7 @@
 ## Install
 
 ```bash
-git clone https://github.com/prabhsimransingh/ai-usage.git ~/.claude/skills/ai-usage
+git clone https://github.com/prabhsimransingh/tokenscope.git ~/.claude/skills/tokenscope
 ```
 
 Start a new Claude Code session and ask, for example, *"How can I use Claude better?"*
