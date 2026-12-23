@@ -1,5 +1,7 @@
 """Tests on made-up logs. Run: python3 -m unittest discover tests"""
+import copy
 import datetime as dt
+import html
 import json
 import os
 import subprocess
@@ -262,11 +264,113 @@ class CommandLine(Base):
         with open(path, "w") as f:
             json.dump(old, f)
         self.assertIn("Change since 2020-01-01", self.cli("--compare", "last").stdout)
+        self.assertIn("## The rematch (since 2020-01-01)", self.cli("--compare", "last").stdout)
 
     def test_missing_logs(self):
         r = self.cli("--root", "/nope")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("No session logs", r.stderr)
+
+    def test_demo_shows_a_rematch(self):
+        page = os.path.join(self.tmp.name, "demo.html")
+        out = self.cli("--demo", "--html", page)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("## The rematch", out.stdout)
+        with open(page, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("<h2>The rematch</h2>", text)
+        self.assertIn("<b>worse</b>", text)
+        self.assertIn("<b>better</b>", text)
+
+
+def snap(end="2026-01-10", days=7, eff=5, long=20, cold=5, short=10, corr=4):
+    """A minimal snapshot with the fields the rematch reads."""
+    return dict(period=dict(days=days, end=end, start="2026-01-03"),
+                level=dict(efficiency=dict(score=eff)),
+                context=dict(bands={"200-500K": dict(cost_share_pct=0), "over 500K": dict(cost_share_pct=long)}),
+                opportunities=dict(cold_cache=dict(cost_share_pct=cold)),
+                prompts=dict(short_pct=short, corrections_pct=corr))
+
+
+class Rematch(Base):
+    def words(self, rm):
+        return {x["label"]: x["word"] for x in rm["rows"]}
+
+    def test_better_and_worse_follow_the_right_direction(self):
+        now = snap(end="2026-02-01", eff=6, long=20, cold=5, short=8, corr=4)
+        old = snap(eff=4, long=30, cold=5.5, short=10, corr=1)
+        rm = au.rematch(old, now)
+        self.assertEqual(self.words(rm), {
+            "Efficiency score": "better",  # higher is better
+            "Share of usage in chats over 200K tokens": "better",  # lower is better
+            "Share of usage spent reloading chats after breaks": "same",  # under 1 point
+            "Share of very short prompts": "better",
+            "Share of corrections": "worse",  # 1% to 4%
+        })
+        self.assertEqual(rm["since"], "2026-01-10")
+        self.assertIn("Mostly good news", rm["summary"])
+        self.assertEqual(self.words(au.rematch(snap(eff=5), snap(end="2026-02-01", eff=3))), {
+            "Efficiency score": "worse", "Share of usage in chats over 200K tokens": "same",
+            "Share of usage spent reloading chats after breaks": "same", "Share of very short prompts": "same",
+            "Share of corrections": "same"})
+
+    def test_missing_field_in_an_old_snapshot_is_skipped(self):
+        old = snap()
+        del old["opportunities"], old["context"]
+        rm = au.rematch(old, snap(end="2026-02-01", eff=6, short=8, corr=2))
+        self.assertEqual([x["label"] for x in rm["rows"]], ["Efficiency score", "Share of very short prompts", "Share of corrections"])
+        del old["prompts"]
+        self.assertIsNone(au.rematch(old, snap(end="2026-02-01")))  # too few rows left to compare
+        self.assertIsNone(au.rematch({"period": {}}, snap(end="2026-02-01")))
+
+    def test_report_builds_with_an_old_snapshot_missing_fields(self):
+        import report
+        self.write([user("build the page now", 9), reply("a", 8)])
+        r = self.run_it()
+        old = dict(copy.deepcopy(r))
+        old["period"] = dict(old["period"], end="2020-01-01")
+        del old["opportunities"]
+        rm = au.rematch(old, r)
+        self.assertIsNotNone(rm)
+        self.assertIn("The rematch", report.build(r, None, rm))
+
+    def test_no_section_without_a_usable_snapshot(self):
+        import report
+        self.write([user("build the page now", 9), reply("a", 8)])
+        r = self.run_it()
+        self.assertNotIn("The rematch", report.build(r))
+        self.assertIsNone(au.rematch(snap(end="2026-01-10"), snap(end="2026-01-10")))  # same day
+        self.assertIsNone(au.rematch(snap(days=30), snap(end="2026-02-01")))  # different length
+        self.assertIsNone(au.rematch({}, snap(end="2026-02-01")))
+
+    def test_caption_and_links_carry_no_chat_titles_or_prompts(self):
+        import re
+        import report
+        self.write([dict(type="custom-title", customTitle="Secret chat title"), user("my secret plan is here", 9), reply("a", 8)])
+        r = self.run_it()
+        page = report.build(r)
+        self.assertNotIn("ecret", page)
+        caption = html.unescape(re.search(r'<p class="caption" id="caption">(.*?)</p>', page).group(1))
+        self.assertIn(r["style"]["name"], caption)
+        self.assertIn(r["roast"][0]["line"], caption)
+        self.assertIn(report.REPO, caption)
+        self.assertIn('data-select="caption"', page)
+
+    def test_feedback_links_carry_no_user_data(self):
+        import re
+        import report
+        self.write([dict(type="custom-title", customTitle="Secret chat title"), user("my secret plan is here", 9), reply("a", 8)])
+        page = report.build(self.run_it())
+        hrefs = re.findall(r'href="([^"]*)"', page)
+        self.assertEqual(sorted(hrefs), sorted([report.JOKE_URL, report.BUG_URL]))
+        self.assertEqual(report.JOKE_URL, "https://github.com/prabhsimransingh/roast-my-prompts/issues/new?template=joke.yml")
+        self.assertEqual(report.BUG_URL, "https://github.com/prabhsimransingh/roast-my-prompts/issues/new?template=bug.yml")
+        # Nothing else on the page points at a host, so opening it makes no requests of its own.
+        # (The SVG namespace id is not a request.)
+        urls = set(re.findall(r"https?://[^\"'\s<]+", page)) - {"http://www.w3.org/2000/svg"}
+        self.assertEqual(urls, {report.REPO, report.JOKE_URL, report.BUG_URL})
+        self.assertNotRegex(page, r"<[^>]*\bsrc\s*=")  # no images or scripts loaded from elsewhere
+        self.assertNotIn("<link", page)
 
 
 if __name__ == "__main__":

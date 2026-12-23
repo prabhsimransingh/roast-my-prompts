@@ -7,6 +7,9 @@ import html
 import card
 from analyze_usage import OUTCOME_NOTE, OUTCOMES
 
+REPO = "https://github.com/prabhsimransingh/roast-my-prompts"
+JOKE_URL = REPO + "/issues/new?template=joke.yml"
+BUG_URL = REPO + "/issues/new?template=bug.yml"
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 CSS = """
 :root{color-scheme:light dark;--bg:#eef1f6;--card:#fff;--ink:#141b2d;--soft:#54607a;--line:#dbe1ec;--use:#2f62d9;--use-rgb:47,98,217;--waste:#d9620f;--waste-ink:#a94605;--waste-bg:#fdeee2;--tint:#e8eefc;--hero:#13203f}
@@ -24,7 +27,9 @@ section{margin-top:36px}.lead{color:var(--soft);font-size:15px}small{font-size:1
 .three{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}.roast{background:var(--waste-bg);display:flex;flex-direction:column;gap:12px}.roast p{font-size:19px;line-height:1.35;font-weight:650;text-wrap:pretty}.roast small{margin-top:auto;color:var(--ink);font-size:14px}.swap .from p{font-size:14px;color:var(--waste-ink)}.act{display:grid;grid-template-columns:38px minmax(0,1fr);gap:14px;align-items:start}.act .n{width:38px;height:38px;border-radius:50%;background:var(--use);color:#fff;font-weight:700;display:grid;place-items:center}@media(prefers-color-scheme:dark){.act .n{color:#0c1120}}
 .swap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);border-radius:14px;overflow:hidden;margin-top:10px}.swap>div{padding:16px 18px;background:var(--card)}.swap .to{background:var(--tint)}.swap q{quotes:none;display:block;font-size:16px;margin:4px 0 8px;overflow-wrap:anywhere}.swap .from q{color:var(--soft)}
 .foot{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
-button{font:600 14px/1 inherit;font-family:inherit;color:var(--card);background:var(--ink);border:0;border-radius:99px;min-height:40px;padding:0 16px;cursor:pointer}button:hover{opacity:.85}button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--use);outline-offset:2px}
+button{font:600 14px/1 inherit;font-family:inherit;color:var(--card);background:var(--ink);border:0;border-radius:99px;min-height:40px;padding:0 16px;cursor:pointer}button:hover{opacity:.85}button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--use);outline-offset:2px}a{color:var(--use)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.caption{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--tint);font-size:15px;overflow-wrap:anywhere}
+.rematch li{flex-wrap:wrap}.links{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;margin-top:6px}.links a{display:inline-flex;align-items:center;min-height:40px;font-weight:600}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chip{background:var(--tint);border-radius:99px;padding:6px 12px;font-size:14px}.chip b{font-weight:650}
 .rows{list-style:none;padding:0;margin:0}.rows li{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.rows li:last-child{border:0;padding-bottom:0}.rows li>span:not(.ico):not(.chip){flex:1;min-width:0}.chip{white-space:nowrap}.rows small{display:block}
 .ico{width:38px;height:38px;border-radius:11px;background:var(--tint);color:var(--use);display:grid;place-items:center;flex:none}.ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -40,7 +45,7 @@ document.addEventListener('pointermove',e=>{const c=e.target.closest('[data-tip]
 tip.textContent=c.dataset.tip;tip.style.opacity=1;const w=tip.offsetWidth;tip.style.left=Math.max(8,Math.min(e.clientX-w/2,innerWidth-w-8))+'px';tip.style.top=Math.max(8,e.clientY-42)+'px'});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const old=b.textContent;let ok=true;
 try{await navigator.clipboard.writeText(b.dataset.copy)}catch{const t=document.createElement('textarea');t.value=b.dataset.copy;document.body.append(t);t.select();document.execCommand('copy');t.remove();ok=false}
-if(!ok){const q=b.closest('.swap').querySelector('.to q');const r=document.createRange();r.selectNodeContents(q);const s=getSelection();s.removeAllRanges();s.addRange(r)}
+if(!ok){const q=b.dataset.select?document.getElementById(b.dataset.select):b.closest('.swap').querySelector('.to q');const r=document.createRange();r.selectNodeContents(q);const s=getSelection();s.removeAllRanges();s.addRange(r)}
 b.textContent=ok?'Copied':'Selected: press Ctrl+C or \u2318C';setTimeout(()=>b.textContent=old,2200)});
 document.getElementById('save').addEventListener('click',()=>{const s=document.querySelector('#card svg').cloneNode(true);s.setAttribute('width',1200);s.setAttribute('height',630);
 const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=2400;c.height=1260;c.getContext('2d').drawImage(i,0,0,2400,1260);const a=document.createElement('a');a.download='my-roast.png';a.href=c.toDataURL('image/png');a.click()};
@@ -108,7 +113,15 @@ def default_changes(r):
     return [dict(title=t, why=w, how=h) for _, t, w, h in sorted(out, key=lambda x: -x[0])]
 
 
-def build(r, advice=None):
+def caption(r):
+    """Text to post with the card: style name, first roast line, repo link. Built from numbers only, never chat titles or prompts."""
+    line = (r.get("roast") or [{}])[0].get("line", "")
+    quote = f' "{line}"' if line else ""
+    return f"Claude Code style: {r['style']['name']}.{quote} Roast your own prompts: {REPO}"
+
+
+def build(r, advice=None, rm=None):
+    """rm: the rematch from analyze_usage.rematch(), or None when there is no usable earlier snapshot."""
     a = advice or {}
     lv, o, p, ach = r["level"], r["opportunities"], r["prompts"], r.get("achieved") or {}
     oc = ach.get("outcomes", {})
@@ -121,6 +134,12 @@ def build(r, advice=None):
 
     H.append('<section><h2>The roast</h2><p class="lead">All in good fun, all from your real numbers.</p><div class="grid three">' + "".join(
         f'<div class="card roast"><p>{e(x["line"])}</p><small><b>The fix:</b> {e(x["fix"])}</small></div>' for x in r["roast"]) + "</div></section>")
+
+    if rm and rm.get("rows"):
+        H.append(f'<section><h2>The rematch</h2><p class="lead">{e(rm["summary"])}</p><div class="card" style="margin-top:14px"><ul class="rows rematch">'
+                 + "".join(f'<li><span>{e(x["label"])}</span><span class="num">Before {e(x["before"])}, now {e(x["now"])}</span><span class="chip"><b>{e(x["word"])}</b></span></li>'
+                           for x in rm["rows"])
+                 + "</ul></div></section>")
 
     if ach:
         tiles = [(oc[k], label, " hot" if k == "messages_sent" else "") for k, label in OUTCOMES if oc.get(k)]
@@ -160,9 +179,15 @@ def build(r, advice=None):
     H.append(f'<section><h2>When you work</h2><p class="lead">Busiest around {busiest}. {r["time"]["evening_8pm_midnight_pct"]:.0f}% of prompts are between 8 PM and midnight.</p>'
              f'<div class="card" style="margin-top:14px">{chart}</div></section>')
 
+    cap = caption(r)
     H.append(f'<section class="share"><h2>Wear it with pride</h2><p class="lead">Scores, habits and one joke. No chat names or prompts, so it is safe to post.</p>'
-             f'<div style="margin-top:14px" id="card">{card.build(r)}</div><div class="foot"><span></span><button type="button" id="save">Save as image</button></div></section>')
+             f'<div style="margin-top:14px" id="card">{card.build(r)}</div><p class="caption" id="caption">{e(cap)}</p>'
+             f'<div class="foot"><span></span><span class="btns"><button type="button" data-copy="{e(cap)}" data-select="caption">Copy caption</button>'
+             '<button type="button" id="save">Save as image</button></span></div></section>')
     H.append(f'<p style="margin-top:36px"><small>{e(a.get("caveat") or "Covers Claude Code on this computer only.")} Costs are list-price equivalents checked {e(r["notes"]["prices_checked"])}, not your bill. '
-             'This page may show chat names, so check it before sharing.</small></p></main>'
+             'This page may show chat names, so check it before sharing.</small></p>'
+             '<footer style="margin-top:28px"><p><b>Was this roast fair?</b></p>'
+             f'<p class="links"><a href="{JOKE_URL}" target="_blank" rel="noopener noreferrer">Send a better joke</a>'
+             f'<a href="{BUG_URL}" target="_blank" rel="noopener noreferrer">Something is wrong</a></p></footer></main>'
              f'<div id="tip" aria-hidden="true"></div><script>{JS}</script></body></html>')
     return "\n".join(H)
