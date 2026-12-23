@@ -1,0 +1,61 @@
+name: Submit a joke
+description: Suggest a roast line tied to a real number, with a fix.
+title: "Joke: "
+labels: ["joke"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the joke! Every joke needs a true number from the logs and a fix that works.
+        Jokes tease habits only. Never spelling, English, intelligence, health, money, job or family.
+        Use invented numbers or your own counts, and never paste a chat, a prompt or a log line.
+
+  - type: input
+    id: habit
+    attributes:
+      label: The habit it teases
+      description: A short name, such as "very long chats" or "the same request over and over".
+      placeholder: Very long chats
+    validations:
+      required: true
+
+  - type: input
+    id: trigger
+    attributes:
+      label: The number that would trigger it
+      description: The figure from the report and the level where the joke should appear, such as "more than 45% of usage in chats over 200K".
+      placeholder: More than 45% of usage in long chats
+    validations:
+      required: true
+
+  - type: textarea
+    id: joke
+    attributes:
+      label: The joke
+      description: One or two short sentences. Fill in the number with a placeholder like {share} if it changes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: fix
+    attributes:
+      label: The fix
+      description: One practical change the person can make, in a sentence or two.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: habit-not-person
+    attributes:
+      label: Checks
+      options:
+        - label: It teases a habit, not a person
+          required: true
+
+  - type: input
+    id: credit
+    attributes:
+      label: Credit me as
+      description: Optional. Leave blank to stay anonymous.
+    validations:
+      required: false
