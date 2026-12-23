@@ -20,6 +20,8 @@ import statistics
 import sys
 import tempfile
 
+from roast import roast, style
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PRICES = os.path.join(HERE, "..", "assets", "prices.json")
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -131,6 +133,16 @@ def new_turn(trigger, ts, sid, project, text=""):
     return dict(trigger=trigger, ts=ts, sid=sid, project=project, words=len(text.split()), text=text, calls=[], tools=[])
 
 
+def slim(args):
+    """Keep only the fields that show what was done, so large logs do not fill memory."""
+    if not isinstance(args, dict):
+        return {}
+    kept = {k: args[k] for k in ("file_path", "status", "taskId", "todos", "items", "advance", "done") if k in args}
+    if isinstance(args.get("command"), str) and "commit" in args["command"]:
+        kept["command"] = args["command"]
+    return kept
+
+
 def parse_file(path, since, until, state):
     is_sub = "/subagents/" in path.replace(os.sep, "/")
     sid = os.path.basename(path)[:-6]
@@ -213,6 +225,9 @@ def parse_file(path, since, until, state):
                 if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("id") not in call["ids"]:
                     call["ids"].add(b.get("id"))
                     call["tools"].append(b.get("name", "?"))
+                    if ("u", b.get("id")) not in state["seen"]:
+                        state["seen"].add(("u", b.get("id")))
+                        state["uses"].append((ts, b.get("name", "?"), slim(b.get("input")), path))
 
     # Forked and resumed sessions copy history into new files; count each message once.
     fresh = [c for c in calls.values() if c["id"] not in state["calls"]]
@@ -227,16 +242,24 @@ def share(part, whole):
     return round(100 * part / whole, 1) if whole else 0.0
 
 
-def analyze(root, since, until, prices, project=None, only_sid=None):
-    state = dict(seen=set(), calls={}, turns=[], titles={}, tool_chars=collections.Counter(),
+def load(root, since, until, only_sid=None):
+    """Read the logs once. Everything else is worked out from the result."""
+    state = dict(seen=set(), calls={}, turns=[], titles={}, uses=[], tool_chars=collections.Counter(),
                  tool_errors=collections.Counter(), interrupts=0, bad_lines=0)
     files = [f for f in glob.glob(os.path.join(root, "**", "*.jsonl"), recursive=True)
              if os.path.getmtime(f) >= since.timestamp() and (only_sid is None or only_sid in f)]
     for path in sorted(files, key=os.path.getmtime):
         parse_file(path, since, until, state)
+    return state
 
-    calls = list(state["calls"].values())
-    turns = state["turns"]
+
+def analyze(root, since, until, prices, project=None, only_sid=None):
+    return summarize(load(root, since, until, only_sid), since, until, prices, project, only_sid)
+
+
+def summarize(state, since, until, prices, project=None, only_sid=None):
+    calls = [c for c in state["calls"].values() if c["ts"] >= since]
+    turns = [t for t in state["turns"] if t["ts"] >= since]
     if project:
         calls = [c for c in calls if project.lower() in c["project"].lower()]
         turns = [t for t in turns if project.lower() in t["project"].lower()]
@@ -375,7 +398,7 @@ def analyze(root, since, until, prices, project=None, only_sid=None):
     out["level"] = level(out, calls)
     out["style"], out["roast"] = style(out), roast(out)
     if only_sid:
-        out["session"] = session_block(out, calls, turns, state, collect_uses(root, since, until, only_sid), only_sid)
+        out["session"] = session_block(out, calls, turns, state, [u[1:] for u in state["uses"]], only_sid)
     out["_samples"] = dict(short=[t["text"] for t in short], corrections=[t["text"] for t in fixes],
                            repeated=[f"{n}x {p}" for p, n in repeats], recent=[t["text"] for t in human[-400:]])
     return out
@@ -395,33 +418,6 @@ def session_block(out, calls, turns, state, uses, sid):
                 minutes=round((max(c["ts"] for c in calls) - min(starts)).total_seconds() / 60),
                 prompts=out["totals"]["prompts"], usd=out["totals"]["api_equivalent_usd"],
                 peak_tokens=max(c["prompt"] for c in calls), outcomes=tally(uses))
-
-
-def collect_uses(root, since, until, only=None):
-    """Every tool call made in a time window, across all chats (duplicates from forked chats removed)."""
-    uses, seen = [], set()
-    for f in glob.glob(os.path.join(root, "**", "*.jsonl"), recursive=True):
-        if os.path.getmtime(f) < since.timestamp() or (only and only not in f):
-            continue
-        with open(f, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                if '"tool_use"' not in line:
-                    continue
-                try:
-                    o = json.loads(line)
-                    ts = dt.datetime.fromisoformat(o["timestamp"].replace("Z", "+00:00")).astimezone()
-                except (ValueError, KeyError, TypeError):
-                    continue
-                if not since <= ts <= until:
-                    continue
-                msg = o.get("message")
-                content = msg.get("content") if isinstance(msg, dict) else None
-                for b in content if isinstance(content, list) else []:
-                    if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("id") not in seen:
-                        seen.add(b.get("id"))
-                        args = b.get("input") if isinstance(b.get("input"), dict) else {}
-                        uses.append((b.get("name", "?"), args, f))
-    return uses
 
 
 OUTCOMES = [("files_changed", "files changed"), ("steps_done", "plan steps finished"), ("commits", "git commits"),
@@ -475,58 +471,15 @@ def pretty_tool(name):
     return name.split("__", 2)[2] if name.startswith("mcp__") and name.count("__") >= 2 else name
 
 
-def style(r):
-    """A light-hearted label for the shareable card, chosen by fixed rules."""
-    b, t, by = r["context"]["bands"], r["time"], r["started_by"]
-    rules = [(by.get("subagents", 0) + by.get("scheduled", 0) >= 20, "The Conductor", "Keeps a whole team of agents playing."),
-             (b["200-500K"]["cost_share_pct"] + b["over 500K"]["cost_share_pct"] >= 50, "The Marathoner", "Keeps one chat running for miles."),
-             (r["opportunities"]["cold_cache"]["cost_share_pct"] >= 20, "The Comeback Kid", "Always returns to the old chat."),
-             (t["evening_8pm_midnight_pct"] >= 40, "The Night Owl", "Does the best work after 8 PM."),
-             (t["weekend_pct"] >= 40, "The Weekend Builder", "Saves the big plays for Saturday."),
-             (r["prompts"]["median_words"] >= 60, "The Playwriter", "Draws up the whole play before it starts."),
-             (b["under 50K"]["cost_share_pct"] + b["50-100K"]["cost_share_pct"] >= 60, "The Sprinter", "Short chats, quick finishes.")]
-    return next((dict(name=n, line=line) for ok, n, line in rules if ok), dict(name="The All-Rounder", line="A balanced game, with no obvious weak side."))
-
-
-def roast(r):
-    """Up to three jokes, each built from a real number and paired with a fix.
-
-    Tease habits only. Nothing here may poke at spelling, language, intelligence, health or private topics.
-    """
-    p, o, b = r["prompts"], r["opportunities"], r["context"]["bands"]
-    long_share = b["200-500K"]["cost_share_pct"] + b["over 500K"]["cost_share_pct"]
-    light = o["light_turns_on_premium"]
-    rules = [
-        (p["short_pct"] >= 20, f"{p['short_pct']:.0f}% of your prompts are five words or fewer. Claude is a language model, not a mind reader.",
-         "In a new chat, name the exact thing you want and what done looks like."),
-        (long_share >= 45, f"{long_share:.0f}% of your usage is in chats longer than most novels. No refunds on the sequel.",
-         "Start a new chat for each job, or at each milestone."),
-        (o["cold_cache"]["cost_share_pct"] >= 15, f"You went back to an old chat {o['cold_cache']['restarts']} times. Claude had to re-read the whole relationship.",
-         "Before a break, ask for a handoff note and start fresh with it."),
-        (light["cost_share_pct"] >= 8, f"You sent {light['count']} quick questions to the biggest model. That is a limo to the mailbox.",
-         "Make a mid-size model your default, and move up for hard problems."),
-        (p["corrections_pct"] >= 5, f"{p['corrections_pct']:.0f}% of your prompts are corrections. You and Claude need a shared calendar and possibly a counselor.",
-         "Show one example of what you want before asking for the rest."),
-        (p["repeated_requests"] >= 5, f"You have {p['repeated_requests']} requests on repeat. That is not a workflow, it is a playlist.",
-         "Turn the most common one into a skill or a scheduled task."),
-        (o["long_prompt_surcharge_pct"] >= 5, "You picked the budget model, then gave it a chat so long the price went up.",
-         "Use small models in short, new chats."),
-        (r["tools"]["error_pct"] >= 10, f"{r['tools']['error_pct']:.0f}% of tool runs failed. Claude is walking into a glass door on your behalf.",
-         "Find the most common error and fix its cause once."),
-    ]
-    found = [dict(line=line, fix=fix) for ok, line, fix in rules if ok][:3]
-    return found or [dict(line="We tried to roast you, but your habits are annoyingly good.", fix="Post your card and be insufferable about it.")]
-
-
-def last_day(root, until, prices):
+def last_day(state, until, prices):
     """What happened in the last 24 hours, across all chats."""
     since = until - dt.timedelta(hours=24)
-    day = analyze(root, since, until, prices)
+    day = summarize(state, since, until, prices)
     t = day["totals"] if day else {}
     return dict(prompts=t.get("prompts", 0), chats=t.get("sessions", 0), usd=t.get("api_equivalent_usd", 0.0),
-                outcomes=tally(collect_uses(root, since, until)),
-                top=[dict(title=s["title"], prompts=s["prompts"], cost_share_pct=s["cost_share_pct"])
-                     for s in (day["top_sessions"][:3] if day else [])])
+                outcomes=tally([u[1:] for u in state["uses"] if u[0] >= since]),
+                top=[dict(title=x["title"], prompts=x["prompts"], cost_share_pct=x["cost_share_pct"])
+                     for x in (day["top_sessions"][:3] if day else [])])
 
 
 def _read_cost(call, prices):
@@ -732,12 +685,14 @@ def main():
         if not only:
             sys.exit("No chats found in the logs.")
     window = (until - dt.timedelta(days=a.days), until)
-    r = analyze(a.root, *window, load_prices(a.prices), a.project, only_sid=only)
+    prices = load_prices(a.prices)
+    state = load(a.root, *window, only)
+    r = summarize(state, *window, prices, a.project, only)
     if r is None:
         sys.exit(f"No Claude activity found in the last {a.days} days" + (" for that chat." if only else "."))
     samples = r.pop("_samples")
     if only is None:
-        r["achieved"] = last_day(a.root, until, load_prices(a.prices))
+        r["achieved"] = last_day(state, until, prices)
     snapshots = os.path.join(base, "roast-my-prompts")
     previous = None
     if a.compare:
