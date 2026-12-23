@@ -1,0 +1,25 @@
+name: Share an idea
+description: Suggest a feature, a playing style or a change.
+title: "Idea: "
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome. Keep examples invented, and do not paste logs, chat names or prompts.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard, unclear or missing today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would you like to see?
+    validations:
+      required: true
