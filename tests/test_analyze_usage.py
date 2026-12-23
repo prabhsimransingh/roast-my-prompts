@@ -142,6 +142,7 @@ class Costs(Base):
         s = r["session"]
         self.assertEqual((s["outcomes"]["files_changed"], s["outcomes"]["drafts_created"], s["outcomes"]["messages_sent"]), (1, 1, 1))
         self.assertEqual(s["prompts"], 1)
+        os.utime(os.path.join(self.root, "demo", "s1.jsonl"), (1, 1))
         self.assertEqual(au.current_session(self.root), "s2")
 
     def test_subagents_are_separate(self):
