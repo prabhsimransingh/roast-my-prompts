@@ -39,6 +39,8 @@ Options: `--session ID` (one chat's own cost and outcomes; `latest` means the mo
 
 Match the period to the question. For "this week", run `--days 7` as well as 30 and say what changed. For "today" or "the last 24 hours", use the "Last 24 hours" section, which every run includes. Compare snapshots only over the same number of days.
 
+**Very old chats.** "Longest-running chats" covers every log on this computer, not just the period, so use it when someone asks about chats that have gone on for weeks or months. Days run from the first message to the last; active days are the ones it was used on. Side chats copy their parent's history, and that copy is counted once. Logs that were deleted are not counted, so say "of the chats still on this computer". Advise on the ones still going. An old chat that is finished needs nothing.
+
 **Describe results carefully.** The 24-hour results count tool calls the logs record directly. They miss files written by shell commands and anything sent or posted by clicking in a browser, so never say "nothing was sent" or treat a count as proof that work was finished.
 
 If they have no logs yet or just want to look, run `--demo --html FILE`. It uses invented data, so say so.

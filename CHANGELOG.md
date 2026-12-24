@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 (2026-12-23)
+
+- Longest-running chats: how many days each has gone on, how often you used it, and what to do about the ones still going
+- A joke for the chat that never ends
+
 ## 0.4.0 (2026-12-23)
 
 - Choose the heat: mild, medium or extra crispy

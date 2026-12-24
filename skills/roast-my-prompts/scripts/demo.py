@@ -24,6 +24,8 @@ def write(folder):
                 now.replace(hour=rng.choice([9, 10, 10, 11, 14, 15, 16, 20, 21]), minute=rng.randrange(50)) - dt.timedelta(days=1 + sitting * 2 + number))
             times += [start + dt.timedelta(minutes=4 * k) for k in range(prompts // sittings)]
         times.sort()
+        if number == 0:  # one chat that began long before the report period
+            rows.append(dict(type="user", timestamp=(now - dt.timedelta(days=112)).isoformat(), cwd=f"/demo/{project}", origin=dict(kind="human"), message=dict(role="user", content="Let's redesign the checkout page")))
         previous = None
         for ts in times:
             rows.append(dict(type="user", timestamp=ts.isoformat(), cwd=f"/demo/{project}", origin=dict(kind="human"), message=dict(role="user", content=rng.choice(PROMPTS))))

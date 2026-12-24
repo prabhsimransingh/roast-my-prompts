@@ -31,7 +31,7 @@ button{font:600 14px/1 inherit;font-family:inherit;color:var(--card);background:
 .btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.caption{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--tint);font-size:15px;overflow-wrap:anywhere}
 .rematch li{flex-wrap:wrap}.links{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;margin-top:6px}.links a{display:inline-flex;align-items:center;min-height:40px;font-weight:600}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chip{background:var(--tint);border-radius:99px;padding:6px 12px;font-size:14px}.chip b{font-weight:650}
-.rows{list-style:none;padding:0;margin:0}.rows li{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.rows li:last-child{border:0;padding-bottom:0}.rows li>span:not(.ico):not(.chip){flex:1;min-width:0}.chip{white-space:nowrap}.rows small{display:block}
+.rows{list-style:none;padding:0;margin:0}.rows li{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.rows li:last-child{border:0;padding-bottom:0}.rows li>span:not(.ico):not(.chip){flex:1;min-width:0}.chip{white-space:nowrap}.rows small{display:block}.ages li{align-items:flex-start}.ages .chip{min-width:92px;text-align:center}
 .ico{width:38px;height:38px;border-radius:11px;background:var(--tint);color:var(--use);display:grid;place-items:center;flex:none}.ico svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .week{display:grid;grid-template-columns:34px repeat(24,minmax(0,1fr)) 36px;gap:3px;align-items:center;font-size:11px;color:var(--soft)}.week .c{height:24px;border-radius:4px}.week .c:hover{outline:2px solid var(--ink)}.week .h{height:60px;display:flex;align-items:flex-end}.week .h i{display:block;width:100%;background:var(--use);border-radius:3px 3px 0 0}.week .x{white-space:nowrap;overflow:visible}.week .r{text-align:right}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);font-size:13px;padding:6px 10px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:10;white-space:nowrap}
@@ -150,6 +150,15 @@ def build(r, advice=None, rm=None):
             H.append('<div class="card" style="margin-top:14px"><h3>Where the usage went</h3>'
                      + bars([(t["title"], t["cost_share_pct"], f"{t['prompts']} prompts") for t in ach["top"]]) + "</div>")
         H.append("</section>")
+
+    old = r.get("longest") or {}
+    if old.get("chats"):
+        def ages(name, group):
+            return (f'<div class="card"><h3>{name}</h3><ul class="rows ages">' + "".join(
+                f'<li><span class="chip"><b class="num">{c["days"]}</b> days</span><span><h3>{e(c["title"])}</h3><small>Used on {c["active_days"]} days, {c["prompts"]} prompts, last on {e(c["last"])}. {e(c["advice"])}</small></span></li>'
+                for c in group) + "</ul></div>") if group else ""
+        H.append(f'<section><h2>Longest-running chats</h2><p class="lead">Every chat still on this computer. {old["over_30_days"]} ran for more than 30 days, and {old["over_90_days"]} for more than 90.</p>'
+                 f'<div class="grid two">{ages("Still going", old.get("going"))}{ages("Longest ever", old["chats"]) if old["chats"] != old.get("going") else ""}</div></section>')
 
     if changes:
         H.append('<section><h2>Do these next</h2><div class="grid two">' + "".join(

@@ -205,6 +205,14 @@ RULES = [
         ("Your top three chats take {v:.0f}% of your usage. They should be paying rent.",
          "Start with those three: trim their length, and the rest of the report gets easier."),
     ]),
+    Rule("oldest", lambda r: ((r.get("longest") or {}).get("chats") or [{}])[0].get("days", 0), 60, [
+        ("One of your chats ran for {v} days. That is not a conversation, it is a lease.",
+         "Close a chat when its job is done, and open the next one from a handoff note."),
+        ("Your longest chat lasted {v} days. Some gym memberships got less commitment.",
+         "Give each job its own chat, and let it end when the job does."),
+        ("One chat went on for {v} days. By the end it was mostly reminiscing.",
+         "Ask for a handoff note at each milestone, and start fresh with it."),
+    ]),
 ]
 
 STYLE_JOKE = {"The Marathoner": "novel", "The Comeback Kid": "comeback", "The Night Owl": "evening", "The Weekend Builder": "weekend",

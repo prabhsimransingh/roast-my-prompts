@@ -54,6 +54,7 @@ There are 17 kinds of burn and the lines change weekly. Every joke comes from a 
 - **Your prompts, rewritten.** What you typed next to a stronger version, ready to copy.
 - **What's eating your usage.** Often it's very long chats, or returning to a big one hours later, when Claude has to load it all again.
 - **Up to three things to change**, based on your own numbers.
+- **Your longest-running chats.** How many days they've gone on, even past six months, and which to restart.
 - **Your last 24 hours.** Files changed, plan steps finished and commits, across every chat.
 - **Which model for which job**, and which repeated work to automate.
 - **A rematch.** Save a snapshot today, come back later and see what got better.

@@ -496,5 +496,49 @@ class Rematch(Base):
         self.assertNotIn("<link", page)
 
 
+
+class LongestChats(unittest.TestCase):
+    def setUp(self):
+        import ages
+        self.ages, self.dir = ages, tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.now = dt.datetime(2026, 12, 23, 12, tzinfo=dt.timezone.utc)
+
+    def chat(self, sid, days_ago, owner=None, title=None, size=1000):
+        rows = [dict(type="custom-title", customTitle=title)] if title else []
+        for n in days_ago:
+            ts = (self.now - dt.timedelta(days=n)).isoformat()
+            rows.append(dict(type="user", sessionId=(owner or {}).get(n, sid), timestamp=ts, cwd="/x/app", message=dict(role="user", content="please add a button")))
+            rows.append(dict(type="assistant", sessionId=(owner or {}).get(n, sid), timestamp=ts.replace("12:00:00", "12:00:05"), message=dict(id=f"m{n}", model="claude-opus-5-6", content=[], usage=dict(input_tokens=size))))
+        with open(os.path.join(self.dir.name, sid + ".jsonl"), "w") as f:
+            f.write("\n".join(json.dumps(x) for x in rows))
+
+    def test_days_active_days_and_order(self):
+        self.chat("long", [190, 100, 3], title="Old faithful", size=300_000)
+        self.chat("short", [9, 5, 1])
+        self.chat("twice", [30, 2.5])
+        self.chat("tiny", [2, 1])
+        r = self.ages.longest(self.dir.name, self.now)
+        self.assertEqual([c["id"] for c in r["chats"]], ["long", "short"])
+        top = r["chats"][0]
+        self.assertEqual((top["days"], top["active_days"], top["prompts"], top["title"]), (188, 3, 3, "Old faithful"))
+        self.assertIn("300K", top["advice"])
+        self.assertEqual((r["over_180_days"], r["still_going"]), (1, 2))
+
+    def test_side_chat_does_not_repeat_its_parents_history(self):
+        self.chat("parent", [80, 60, 40])
+        self.chat("aside", [80, 60, 40, 20, 15, 10], owner={80: "parent", 60: "parent", 40: "parent"})
+        r = self.ages.longest(self.dir.name, self.now)
+        self.assertEqual({c["id"]: c["days"] for c in r["chats"]}, {"parent": 41, "aside": 11})
+
+    def test_quiet_chats_are_not_still_going(self):
+        self.chat("done", [90, 70, 50])
+        r = self.ages.longest(self.dir.name, self.now)
+        self.assertEqual((len(r["chats"]), r["going"]), (1, []))
+        self.assertIn("Quiet for 50 days", r["chats"][0]["advice"])
+
+    def test_empty_folder(self):
+        self.assertEqual(self.ages.longest(self.dir.name, self.now)["chats"], [])
+
 if __name__ == "__main__":
     unittest.main()

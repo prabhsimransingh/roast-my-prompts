@@ -20,6 +20,7 @@ import statistics
 import sys
 import tempfile
 
+from ages import longest
 from roast import parting_shot, roast, style
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -620,6 +621,15 @@ def render(r):
           f"{p['repeated_requests']} requests came up three or more times.", ""]
     L += ["## Tools", f"{r['tools']['errors']} errors ({r['tools']['error_pct']}% of calls).",
           "Largest outputs added to chats (estimated tokens): " + ", ".join(f"{k} {v:,}" for k, v in r["tools"]["largest_outputs_tokens_est"].items()), ""]
+    if r.get("longest", {}).get("chats"):
+        x = r["longest"]
+        L += ["## Longest-running chats", f"Every chat still on this computer, not just this period. {x['over_30_days']} ran for more than 30 days, {x['over_90_days']} for more than 90 and "
+              f"{x['over_180_days']} for more than 180. {x['still_going']} that have run for a week or more were used in the last two weeks."]
+        for name, group in (("Still going", x["going"]), ("Longest ever", x["chats"] if x["chats"] != x["going"] else [])):
+            if group:
+                L += ["", f"| {name} | Days | Active days | Prompts | Last used | Suggestion |", "|---|---|---|---|---|---|"]
+                L += [f"| {c['title'].replace('|', '/')} | {c['days']} | {c['active_days']} | {c['prompts']} | {c['last']} | {c['advice']} |" for c in group]
+        L += [""]
     if r.get("achieved"):
         ach = r["achieved"]
         L += ["## Last 24 hours", f"{ach['prompts']} prompts in {ach['chats']} chats, ${ach['usd']:,.2f} API-equivalent.",
@@ -779,6 +789,8 @@ def main():
     if r is None:
         sys.exit(f"No Claude activity found in the last {a.days} days" + (" for that chat." if only else "."))
     samples = r.pop("_samples")
+    if only is None and not a.project:
+        r["longest"] = longest(a.root, until)
     r["roast"] = roast(r, a.heat)
     if a.heat == "crispy" and r["roast"][0]["key"] != "none":
         r["parting_shot"] = parting_shot(r)
@@ -803,6 +815,10 @@ def main():
     if a.redact and "achieved" in safe:
         for i, t in enumerate(safe["achieved"]["top"], 1):
             t["title"] = f"Chat {i}"
+    names = {}
+    for c in safe.get("longest", {}).get("chats", []) + safe.get("longest", {}).get("going", []):
+        c.update(title=names.setdefault(c["id"], f"Chat {len(names) + 1}"), project="hidden")
+        c["id"] = "hidden"
     print(render(safe if a.redact else r))
     rm = rematch(previous, r) if previous else None
     if previous and previous["period"]["end"] == r["period"]["end"]:
